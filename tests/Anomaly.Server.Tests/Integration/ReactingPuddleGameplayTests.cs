@@ -1,0 +1,97 @@
+using Anomaly.Client.Shared;
+using Anomaly.Core.DmShim;
+using Anomaly.Core.Kernel;
+using Anomaly.Core.Tg;
+using Anomaly.Net;
+using Anomaly.Protocol;
+
+namespace Anomaly.Server.Tests.Integration;
+
+/// <summary>
+/// DV801 through a real server: one player splashes two beakers onto the same floor tile and the liquids react in the puddle
+/// with tg's own recipes. Vodka on orange juice makes a screwdriver a syringe draws back (drinks_alcoholic.dm:80); water on
+/// potassium explodes (pyrotechnics.dm:165); electrolysis' oxygen leaves the puddle as gas (others.dm:707).
+/// </summary>
+public class ReactingPuddleGameplayTests
+{
+    private const int Second = 20;
+
+    private static datum_reagents Holder(atom a) => (datum_reagents)a.reagents;
+    private static float Units<T>(atom a) where T : datum_reagent => Dm.num(Holder(a).get_reagent_amount(typeof(T)));
+
+    [Fact]
+    public void Vodka_splashed_on_orange_juice_makes_a_screwdriver_puddle_a_syringe_reads_back()
+    {
+        var b = FloorPuddleGameplayTests.Bench.Start(951);
+        using var w = b.World;
+        b.Beaker((typeof(datum_reagent_consumable_orangejuice), 20));
+        b.Splash();
+        var puddle = b.Puddle();
+        Assert.NotNull(puddle);
+        b.Beaker((typeof(datum_reagent_consumable_ethanol_vodka), 10));
+        b.Splash();
+        w.Run(3 * Second);
+        Assert.Same(puddle, b.Puddle());
+        float made;
+        using (w.World.Enter())
+        {
+            made = Units<datum_reagent_consumable_ethanol_screwdrivercocktail>(puddle);
+            // 1 vodka and 2 orange juice make 3 screwdriver; nothing is lost.
+            Assert.Equal(30, made, 1);
+            Assert.Equal(30, Holder(puddle).total_volume, 1);
+            b.Me.set_combat_mode(Dm.FALSE);
+        }
+        var syringe = b.Hold(loc => Dm.@new<obj_item_reagent_containers_syringe>(loc));
+        w.Run(Second);
+        Assert.True(b.Player.Session.Click(new ClickTarget(TargetKind.Entity, puddle.dm_id, 0, 0, 0, 16, 16), ClickButton.Right, ClickModifiers.None));
+        w.Run(Second);
+        using (w.World.Enter())
+            Assert.Equal(Holder(syringe).total_volume, Units<datum_reagent_consumable_ethanol_screwdrivercocktail>(syringe), 2);
+        Assert.Equal(0, w.World.RuntimeErrorCount);
+    }
+
+    [Fact]
+    public void Water_splashed_on_potassium_explodes_on_the_floor()
+    {
+        var b = FloorPuddleGameplayTests.Bench.Start(952);
+        using var w = b.World;
+        b.Beaker((typeof(datum_reagent_potassium), 20));
+        b.Splash();
+        Assert.NotNull(b.Puddle());
+        float health;
+        using (w.World.Enter())
+            health = Dm.num(b.Me.health);
+        var water = b.Beaker((typeof(datum_reagent_water), 20));
+        b.Splash();
+        w.Run(3 * Second);
+        var left = b.Puddle();
+        using (w.World.Enter())
+        {
+            Assert.Equal(0, Holder(water).total_volume);
+            Assert.True(left == null || Units<datum_reagent_potassium>(left) == 0, "the potassium reacted");
+            Assert.True(Dm.num(b.Me.health) < health, "the blast hurt the chemist beside it");
+        }
+    }
+
+    [Fact]
+    public void A_gas_forming_reaction_product_leaves_the_puddle_and_the_rest_stays()
+    {
+        var b = FloorPuddleGameplayTests.Bench.Start(953);
+        using var w = b.World;
+        b.Beaker((typeof(datum_reagent_water), 25));
+        b.Splash();
+        var puddle = b.Puddle();
+        Assert.NotNull(puddle);
+        // Electrolysis: 1 liquid electricity and 5 water make 2.5 oxygen and 5 hydrogen. The electricity is added directly: the
+        // puddle does not admit it from a splash.
+        using (w.World.Enter())
+            Waiting.NoSleep(Holder(puddle).add_reagent(typeof(datum_reagent_consumable_liquidelectricity), 2));
+        w.Run(3 * Second);
+        using (w.World.Enter())
+        {
+            Assert.True(Units<datum_reagent_hydrogen>(puddle) > 0, "the hydrogen stays as liquid");
+            Assert.Equal(0, Units<datum_reagent_oxygen>(puddle));
+        }
+        Assert.Equal(0, w.World.RuntimeErrorCount);
+    }
+}

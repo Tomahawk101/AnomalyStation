@@ -24,6 +24,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - Juice splashed on the floor stays as a puddle that holds what was poured, up to 100 units. Other reagents splash as before.
 - A syringe draws a sample from a floor puddle, in the puddle's proportions.
 - A janitorial cart dumped with a crowbar leaves its juice on the floor as a puddle. Gases escape and the rest is cleared as before.
+- Liquids spilled on the same floor tile react there: vodka on orange juice makes a screwdriver, water on potassium explodes.
 
 ### Changed
 

@@ -22,9 +22,15 @@ public static class FloorPuddle
 
     /// <summary>
     /// The reagent types a puddle keeps, each checked so that keeping it does not apply its tile effect twice: orange and lime
-    /// juice have no expose_turf.
+    /// juice, vodka (ethanol has only expose_obj and expose_mob) and potassium have no expose_turf; water's is contact only
+    /// (slimes, a hotspot quench, the wet floor: other_reagents.dm:138) and has already run once in the splash.
     /// </summary>
-    public static readonly HashSet<Type> Admitted = [typeof(datum_reagent_consumable_orangejuice), typeof(datum_reagent_consumable_limejuice)];
+    public static readonly HashSet<Type> Admitted = [typeof(datum_reagent_consumable_orangejuice), typeof(datum_reagent_consumable_limejuice),
+        typeof(datum_reagent_consumable_ethanol_vodka), typeof(datum_reagent_water), typeof(datum_reagent_potassium)];
+
+    /// <summary>The reagents whose own expose_turf turns them into gas on a tile (other_reagents.dm:999, 1031, 1680, 1697).</summary>
+    public static readonly HashSet<Type> GasForming = [typeof(datum_reagent_oxygen), typeof(datum_reagent_nitrogen),
+        typeof(datum_reagent_carbondioxide), typeof(datum_reagent_nitrous_oxide)];
 
     /// <summary>The live puddle on <paramref name="floor"/>, or null.</summary>
     public static obj_effect_decal_cleanable_mixed_spill On(turf floor)
@@ -48,12 +54,16 @@ public static class FloorPuddle
         var pool = (datum_reagents)puddle.reagents;
         foreach (object type in kept)
         {
+            // DEVIATION(DV801): the pool reacts as each liquid arrives, and a reaction (an explosion) can end the puddle.
+            if (QDELETED(puddle))
+                return;
             float room = pool.maximum_volume - pool.total_volume;
             if (room <= 0)
                 break;
             await source.trans_to(pool, min(Dm.num(source.get_reagent_amount(type)), room), target_id: type, transferred_by: user);
         }
-        puddle.update_puddle();
+        if (!QDELETED(puddle))
+            await puddle.update_puddle();
     }
 }
 
@@ -76,14 +86,15 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         if (Dm.eq(dot, INITIALIZE_HINT_QDEL))
             return dot;
         // DEVIATION(DV799): DRAWABLE, so tg's syringe draws a sample from the puddle as from any container (syringes.dm:96).
-        create_reagents(FloorPuddle.Capacity, Dm.bitor(NO_REACT, DRAWABLE));
+        // DEVIATION(DV801): an ordinary reacting holder, so liquids that meet on the floor react there with tg's recipes.
+        create_reagents(FloorPuddle.Capacity, DRAWABLE);
         RegisterSignal((datum)reagents, COMSIG_REAGENTS_HOLDER_UPDATED, nameof(on_puddle_changed));
         return dot;
     }
 
     private object update_timer;
 
-    /// <summary>Whatever changed the holder (a pour, a draw), the puddle redraws or dries up once afterwards.</summary>
+    /// <summary>Whatever changed the holder (a pour, a draw, a reaction), the puddle settles once afterwards.</summary>
     [SignalHandler]
     public void on_puddle_changed(datum_reagents pool)
     {
@@ -91,12 +102,25 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
             update_timer = _addtimer(Dm.@new<datum_callback>(this, nameof(update_puddle)), 0);
     }
 
-    public void update_puddle()
+    public async DmTask update_puddle()
     {
-        update_timer = null;
         if (QDELETED(this))
             return;
         var pool = (datum_reagents)reagents;
+        // DEVIATION(DV801): a reaction product that forms gas on a tile leaves the puddle as that gas, through its own
+        // expose_turf, as it would have on a splash. update_timer stays set meanwhile, so these changes start no second pass.
+        if (loc is turf floor)
+        {
+            foreach (var product in Dm.each_cast<datum_reagent>(pool.reagent_list).Where(r => FloorPuddle.GasForming.Contains(r.GetType())).ToArray())
+            {
+                float volume = Dm.num(product.volume);
+                await pool.expose(floor, TOUCH, r_to_expose: Dm.list(Dm.kv(product, volume)));
+                await pool.remove_reagent(product.type, volume);
+            }
+        }
+        update_timer = null;
+        if (QDELETED(this))
+            return;
         if (pool.total_volume <= 0)
         {
             qdel(this);
