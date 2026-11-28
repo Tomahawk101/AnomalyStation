@@ -38,6 +38,7 @@ public class FloorPuddleGameplayTests
             using (w.World.Enter())
             {
                 floor = (turf)Waiting.NoSleep(locate(5, 4, 1).ChangeTurf(typeof(turf_open_floor_iron)));
+                Waiting.NoSleep(locate(6, 4, 1).ChangeTurf(typeof(turf_open_floor_iron))); // solid floor beside it, for an overflow
                 Waiting.NoSleep(me.forceMove(locate(4, 4, 1)));
                 me.set_combat_mode(Dm.TRUE); // a deliberate splash
             }
@@ -106,7 +107,7 @@ public class FloorPuddleGameplayTests
             Assert.Equal(12, Units<datum_reagent_consumable_limejuice>(puddle));
         }
 
-        // The puddle holds 100 units; what does not fit is cleared with the rest, as tg clears a splash.
+        // The puddle holds 100 units; what does not fit overflows onto the open floor beside it, and nothing is lost.
         b.Beaker((typeof(datum_reagent_consumable_orangejuice), 50));
         b.Splash();
         var big = b.Beaker((typeof(datum_reagent_consumable_orangejuice), 50));
@@ -115,6 +116,11 @@ public class FloorPuddleGameplayTests
         {
             Assert.Equal(FloorPuddle.Capacity, Holder(puddle).total_volume);
             Assert.Equal(0, Holder(big).total_volume);
+            float beside = 0;
+            foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                if (FloorPuddle.On(locate(5 + dx, 4 + dy, 1)) is { } spill)
+                    beside += Holder(spill).total_volume;
+            Assert.Equal(30, beside, 2); // 18 + 12 + 50 + 50 poured, 100 on the tile
         }
         Assert.Equal(0, w.World.RuntimeErrorCount);
     }

@@ -21,7 +21,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - Hints: a case-by-case list names clicks tg left unnamed ("Spin chamber", "Eject magazine", "Browse"), with no new network messages.
 - Hints: more written names, for parts held to a gun ("Attach suppressor", "Load magazine", "Load bullets").
 - Screentips: doors, fire and blast doors, atmos pumps, valves, filters and mixers, and tracking beacons name their actions. /tg/ faithful.
-- A liquid splashed on the floor stays there as a puddle, up to 100 units. Gases, flour and the like still become what they did before.
+- A liquid splashed on the floor stays as a puddle of up to 100 units; more spills onto the tiles beside it. Gases still escape.
 - A syringe draws a sample from a floor puddle, in the puddle's proportions.
 - A janitorial cart dumped with a crowbar leaves its liquid on the floor as a puddle. Gases escape as before.
 - Liquids spilled on the same floor tile react there: vodka on orange juice makes a screwdriver, water on potassium explodes.

@@ -56,30 +56,38 @@ public static class FloorPuddle
     public static atom SplashTarget(atom target) => target is obj_effect_decal_cleanable_mixed_spill { loc: turf floor } ? floor : target;
 
     /// <summary>
-    /// After tg's exposure of <paramref name="target"/>, moves the admitted reagents of <paramref name="source"/> into the
-    /// puddle on that solid floor, as far as it has room. The caller's clear_reagents removes the rest, as in tg.
+    /// After tg's exposure of <paramref name="target"/>, moves what tg's tile effect has not spent of <paramref name="source"/>
+    /// into the puddle on that solid floor. What its 100 units cannot take overflows, one step, onto the open floor tiles
+    /// beside it that have room. The caller's clear_reagents removes whatever is left, as in tg.
     /// </summary>
     public static async DmTask KeepOnFloor(atom target, datum_reagents source, mob user = null)
     {
         if (target is not turf_open_floor floor || isgroundlessturf(floor))
             return;
-        var kept = Dm.each_cast<datum_reagent>(source.reagent_list).Where(r => Admits(r, floor)).Select(r => (object)r.GetType()).ToArray();
-        if (kept.Length == 0)
-            return;
-        var puddle = On(floor) ?? Dm.@new<obj_effect_decal_cleanable_mixed_spill>(floor);
-        var pool = (datum_reagents)puddle.reagents;
-        foreach (object type in kept)
+        // The spent reagents go first, as the caller's clear_reagents would take them, so that the rest moves in proportion.
+        foreach (var spent in Dm.each_cast<datum_reagent>(source.reagent_list).Where(r => !Admits(r, floor)).ToArray())
+            await source.remove_reagent(spent.type, spent.volume);
+        var tiles = new List<turf_open_floor> { floor };
+        foreach (turf_open_floor beside in Dm.each<turf_open_floor>(get_adjacent_open_turfs(floor)))
         {
-            // DEVIATION(DV801): the pool reacts as each liquid arrives, and a reaction (an explosion) can end the puddle.
+            if (!isgroundlessturf(beside) && !Dm.truthy(await beside.is_blocked_turf(TRUE)))
+                tiles.Add(beside);
+        }
+        foreach (turf_open_floor tile in tiles)
+        {
+            if (source.total_volume <= 0)
+                return;
+            var puddle = On(tile) ?? Dm.@new<obj_effect_decal_cleanable_mixed_spill>(tile);
+            var pool = (datum_reagents)puddle.reagents;
+            float room = pool.maximum_volume - pool.total_volume;
+            if (room > 0)
+                await source.trans_to(pool, min(source.total_volume, room), transferred_by: user);
+            // DEVIATION(DV801): the pool reacts as the liquid arrives, and a reaction (an explosion) can end the puddle;
+            // nothing more is poured after that.
             if (QDELETED(puddle))
                 return;
-            float room = pool.maximum_volume - pool.total_volume;
-            if (room <= 0)
-                break;
-            await source.trans_to(pool, min(Dm.num(source.get_reagent_amount(type)), room), target_id: type, transferred_by: user);
-        }
-        if (!QDELETED(puddle))
             await puddle.update_puddle();
+        }
     }
 }
 
