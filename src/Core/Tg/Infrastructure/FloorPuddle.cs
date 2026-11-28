@@ -26,12 +26,13 @@ public static class FloorPuddle
     /// juice, vodka (ethanol has only expose_obj and expose_mob) and potassium have no expose_turf; water's is contact only
     /// (slimes, a hotspot quench, the wet floor: other_reagents.dm:138) and has already run once in the splash.
     /// </summary>
-    public static readonly HashSet<Type> Admitted = [typeof(datum_reagent_consumable_orangejuice), typeof(datum_reagent_consumable_limejuice),
-        typeof(datum_reagent_consumable_ethanol_vodka), typeof(datum_reagent_water), typeof(datum_reagent_potassium)];
+    public static bool Admits(datum_reagent reagent) => reagent.GetType() is var type
+        && (type == typeof(datum_reagent_consumable_orangejuice) || type == typeof(datum_reagent_consumable_limejuice)
+            || type == typeof(datum_reagent_consumable_ethanol_vodka) || type == typeof(datum_reagent_water) || type == typeof(datum_reagent_potassium));
 
     /// <summary>The reagents whose own expose_turf turns them into gas on a tile (other_reagents.dm:999, 1031, 1680, 1697).</summary>
-    public static readonly HashSet<Type> GasForming = [typeof(datum_reagent_oxygen), typeof(datum_reagent_nitrogen),
-        typeof(datum_reagent_carbondioxide), typeof(datum_reagent_nitrous_oxide)];
+    public static bool FormsGas(datum_reagent reagent)
+        => reagent is datum_reagent_oxygen or datum_reagent_nitrogen or datum_reagent_carbondioxide or datum_reagent_nitrous_oxide;
 
     /// <summary>The live puddle on <paramref name="floor"/>, or null.</summary>
     public static obj_effect_decal_cleanable_mixed_spill On(turf floor)
@@ -54,7 +55,7 @@ public static class FloorPuddle
     {
         if (target is not turf_open_floor floor || isgroundlessturf(floor))
             return;
-        var kept = Dm.each_cast<datum_reagent>(source.reagent_list).Where(r => Admitted.Contains(r.GetType())).Select(r => (object)r.GetType()).ToArray();
+        var kept = Dm.each_cast<datum_reagent>(source.reagent_list).Where(Admits).Select(r => (object)r.GetType()).ToArray();
         if (kept.Length == 0)
             return;
         var puddle = On(floor) ?? Dm.@new<obj_effect_decal_cleanable_mixed_spill>(floor);
@@ -118,7 +119,7 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         // expose_turf, as it would have on a splash. update_timer stays set meanwhile, so these changes start no second pass.
         if (loc is turf floor)
         {
-            foreach (var product in Dm.each_cast<datum_reagent>(pool.reagent_list).Where(r => FloorPuddle.GasForming.Contains(r.GetType())).ToArray())
+            foreach (var product in Dm.each_cast<datum_reagent>(pool.reagent_list).Where(FloorPuddle.FormsGas).ToArray())
             {
                 float volume = Dm.num(product.volume);
                 await pool.expose(floor, TOUCH, r_to_expose: Dm.list(Dm.kv(product, volume)));
