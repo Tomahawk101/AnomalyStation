@@ -142,6 +142,8 @@ public partial class obj_item_reagent_containers : obj_item
             return FALSE;
         if (!Dm.truthy(holder?.total_volume))
             return FALSE;
+        // DEVIATION(DV798): a splash aimed at a floor puddle lands on its floor.
+        target = FloorPuddle.SplashTarget(target);
 
         string punctuation = ismob(target) ? "!" : ".";
 
@@ -174,6 +176,8 @@ public partial class obj_item_reagent_containers : obj_item
 
         await holder.expose(target, TOUCH);
         log_combat(user, target, "splashed", holder.get_reagent_log_string());
+        // DEVIATION(DV798): the liquids a floor puddle admits stay on the floor; the clear below removes the rest.
+        await FloorPuddle.KeepOnFloor(target, holder, user);
         await holder.clear_reagents();
         return TRUE;
     }

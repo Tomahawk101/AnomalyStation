@@ -1,0 +1,115 @@
+// Anomaly Station code, not a translation of tg: finite floor puddles (DV798).
+using System.Linq;
+using Anomaly.Core.DmShim;
+using Anomaly.Core.Kernel;
+using static Anomaly.Core.DmShim.Dm;
+using static Anomaly.Core.Tg.Builtins;
+using static Anomaly.Core.Tg.Defines;
+using static Anomaly.Core.Tg.GlobalProcs;
+
+[assembly: DmPortType(typeof(Anomaly.Core.Tg.obj_effect_decal_cleanable_mixed_spill))]
+
+namespace Anomaly.Core.Tg;
+
+// DEVIATION(DV798): in tg a splash exposes the tile and then clears the reagents (reagent_containers.dm:146-176), and nothing
+// holds liquid on a floor. Here the liquids the puddle admits stay on a solid floor after that exposure, in one finite reagent
+// holder per tile (the puddle), so what was poured can be recovered. The exposure itself is tg's, once; the puddle never
+// applies a tile effect again. Reagents outside the admitted list are cleared as in tg.
+public static class FloorPuddle
+{
+    /// <summary>The puddle's size, as a mop bucket's (janitor.dm:15).</summary>
+    public const float Capacity = 100;
+
+    /// <summary>
+    /// The reagent types a puddle keeps, each checked so that keeping it does not apply its tile effect twice: orange and lime
+    /// juice have no expose_turf.
+    /// </summary>
+    public static readonly HashSet<Type> Admitted = [typeof(datum_reagent_consumable_orangejuice), typeof(datum_reagent_consumable_limejuice)];
+
+    /// <summary>The live puddle on <paramref name="floor"/>, or null.</summary>
+    public static obj_effect_decal_cleanable_mixed_spill On(turf floor)
+        => Dm.each<obj_effect_decal_cleanable_mixed_spill>(floor.contents).FirstOrDefault(puddle => !QDELETED(puddle));
+
+    /// <summary>A splash aimed at a puddle lands on its floor, as a splash on the floor would.</summary>
+    public static atom SplashTarget(atom target) => target is obj_effect_decal_cleanable_mixed_spill { loc: turf floor } ? floor : target;
+
+    /// <summary>
+    /// After tg's exposure of <paramref name="target"/>, moves the admitted reagents of <paramref name="source"/> into the
+    /// puddle on that solid floor, as far as it has room. The caller's clear_reagents removes the rest, as in tg.
+    /// </summary>
+    public static async DmTask KeepOnFloor(atom target, datum_reagents source, mob user = null)
+    {
+        if (target is not turf_open_floor floor || isgroundlessturf(floor))
+            return;
+        var kept = Dm.each_cast<datum_reagent>(source.reagent_list).Where(r => Admitted.Contains(r.GetType())).Select(r => (object)r.GetType()).ToArray();
+        if (kept.Length == 0)
+            return;
+        var puddle = On(floor) ?? Dm.@new<obj_effect_decal_cleanable_mixed_spill>(floor);
+        var pool = (datum_reagents)puddle.reagents;
+        foreach (object type in kept)
+        {
+            float room = pool.maximum_volume - pool.total_volume;
+            if (room <= 0)
+                break;
+            await source.trans_to(pool, min(Dm.num(source.get_reagent_amount(type)), room), target_id: type, transferred_by: user);
+        }
+        puddle.update_puddle();
+    }
+}
+
+// DEVIATION(DV798): the puddle, a port-owned cleanable with no tg counterpart. It is washed away like any cleanable.
+[DmPath("/obj/effect/decal/cleanable/mixed_spill")]
+public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_cleanable
+{
+    public obj_effect_decal_cleanable_mixed_spill()
+    {
+        name = "puddle";
+        desc = "A shallow patch of spilled liquid.";
+        icon = Dm.resource("icons/effects/blood.dmi"); // tg has no liquid puddle sprite; the splatter is tinted by its contents
+        icon_state = "hitsplatter1";
+        mouse_opacity = MOUSE_OPACITY_ICON;
+    }
+
+    public override object Initialize(object mapload = null, params object[] __extra)
+    {
+        object dot = base.Initialize(mapload, __extra);
+        if (Dm.eq(dot, INITIALIZE_HINT_QDEL))
+            return dot;
+        create_reagents(FloorPuddle.Capacity, NO_REACT);
+        RegisterSignal((datum)reagents, COMSIG_REAGENTS_HOLDER_UPDATED, nameof(on_puddle_changed));
+        return dot;
+    }
+
+    private object update_timer;
+
+    /// <summary>Whatever changed the holder (a pour, a draw), the puddle redraws or dries up once afterwards.</summary>
+    [SignalHandler]
+    public void on_puddle_changed(datum_reagents pool)
+    {
+        if (update_timer == null && !QDELETED(this))
+            update_timer = _addtimer(Dm.@new<datum_callback>(this, nameof(update_puddle)), 0);
+    }
+
+    public void update_puddle()
+    {
+        update_timer = null;
+        if (QDELETED(this))
+            return;
+        var pool = (datum_reagents)reagents;
+        if (pool.total_volume <= 0)
+        {
+            qdel(this);
+            return;
+        }
+        icon_state = pool.total_volume >= 25 ? "floor1" : "hitsplatter1";
+        color = mix_color_from_reagents(pool.reagent_list);
+        update_appearance();
+    }
+
+    public override async DmTask<object> examine(mob user = null, params object[] __extra)
+    {
+        object dot = await base.examine(user, __extra);
+        Dm.append(ref dot, span_notice(I18n.T("It holds [] units.", ((datum_reagents)reagents).total_volume)));
+        return dot;
+    }
+}
