@@ -371,6 +371,9 @@ public partial class obj_structure_mop_bucket_janitorialcart : obj_structure_mop
             to_chat(user, span_notice(I18n.T("You dumped the contents of []'s mop bucket onto the floor.", this)));
             var holder = (datum_reagents)reagents;
             await holder.expose(loc);
+            // DEVIATION(DV800): the liquids a floor puddle admits stay on the tile; the clear below removes the rest,
+            // gas-forming reagents included, as in tg.
+            await FloorPuddle.KeepOnFloor(loc, holder, user);
             await holder.clear_reagents();
             update_appearance(UPDATE_OVERLAYS);
         }
