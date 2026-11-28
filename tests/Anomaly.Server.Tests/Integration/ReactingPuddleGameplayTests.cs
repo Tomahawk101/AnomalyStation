@@ -82,8 +82,8 @@ public class ReactingPuddleGameplayTests
         b.Splash();
         var puddle = b.Puddle();
         Assert.NotNull(puddle);
-        // Electrolysis: 1 liquid electricity and 5 water make 2.5 oxygen and 5 hydrogen. The electricity is added directly: the
-        // puddle does not admit it from a splash.
+        // Electrolysis: 1 liquid electricity and 5 water make 2.5 oxygen and 5 hydrogen. The electricity is added directly, as
+        // anything reaching the puddle unreacted would be.
         using (w.World.Enter())
             Waiting.NoSleep(Holder(puddle).add_reagent(typeof(datum_reagent_consumable_liquidelectricity), 2));
         w.Run(3 * Second);

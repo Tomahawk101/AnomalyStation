@@ -11,8 +11,8 @@ namespace Anomaly.Server.Tests.Integration;
 
 /// <summary>
 /// DV800 through a real server on MetaStation: a player with a crowbar clicks the janitor closet's cart and waits out tg's
-/// five-second do_after (janitor.dm:251-263). The load is exposed to the tile once, as in tg; the juice stays as a puddle,
-/// the oxygen becomes gas (other_reagents.dm:999) and the sugar is cleared.
+/// five-second do_after (janitor.dm:251-263). The load is exposed to the tile once, as in tg; the juice and the sugar stay as a
+/// puddle and the oxygen becomes gas (other_reagents.dm:999).
 /// </summary>
 public class CartCrowbarDumpGameplayTests
 {
@@ -62,7 +62,7 @@ public class CartCrowbarDumpGameplayTests
     }
 
     [MetaServerFact]
-    public void The_closet_cart_dumped_by_crowbar_leaves_its_juice_as_a_puddle_and_its_oxygen_as_gas()
+    public void The_closet_cart_dumped_by_crowbar_leaves_its_liquid_as_a_puddle_and_its_oxygen_as_gas()
     {
         using var world = new RealHeadlessWorld(new LoopbackOptions { Seed = 83, TimeoutSteps = 20000 },
             MapJoinTests.MapConfig("metastation", MetaServer.Folder()), strict: false);
@@ -96,7 +96,8 @@ public class CartCrowbarDumpGameplayTests
             var puddle = FloorPuddle.On((turf)cart.loc);
             Assert.NotNull(puddle);
             Assert.Equal(30, Units<datum_reagent_consumable_orangejuice>(puddle));
-            Assert.Equal(30, Holder(puddle).total_volume); // no sugar, no liquid oxygen
+            Assert.Equal(10, Units<datum_reagent_consumable_sugar>(puddle));
+            Assert.Equal(40, Holder(puddle).total_volume); // no liquid oxygen
             // 40 u of oxygen is 2 mol; count the closet around the cart, since the gas spreads at once.
             Assert.True(Oxygen() > oxygenBefore + 1, $"the oxygen became gas ({oxygenBefore} -> {Oxygen()} mol)");
             Assert.True(player.Session.Replica.TryGet(puddle.dm_id, out _), "the puddle reached the client");

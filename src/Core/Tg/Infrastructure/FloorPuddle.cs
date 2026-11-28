@@ -15,20 +15,28 @@ namespace Anomaly.Core.Tg;
 // DEVIATION(DV798): in tg a splash exposes the tile and then clears the reagents (reagent_containers.dm:146-176), and nothing
 // holds liquid on a floor. Here the liquids the puddle admits stay on a solid floor after that exposure, in one finite reagent
 // holder per tile (the puddle), so what was poured can be recovered. The exposure itself is tg's, once; the puddle never
-// applies a tile effect again. Reagents outside the admitted list are cleared as in tg.
+// applies a tile effect again. A reagent tg's tile effect has already turned into something else (gas, its own decal or
+// coating, a changed floor) is cleared as in tg, so nothing exists twice.
+public partial class datum_reagent
+{
+    /// <summary>
+    /// Whether tg's expose_turf of this reagent on <paramref name="floor"/> has already turned it into something else there
+    /// (a gas, its own decal or coating, a changed floor) or would wash a puddle away, so that none of it stays as liquid
+    /// (DV798). A reagent with no tile effect, or with a contact effect only (water's wet floor), is not spent.
+    /// </summary>
+    public virtual bool dm_spent_on_turf(turf floor) => false;
+}
+
 public static class FloorPuddle
 {
     /// <summary>The puddle's size, as a mop bucket's (janitor.dm:15).</summary>
     public const float Capacity = 100;
 
     /// <summary>
-    /// The reagent types a puddle keeps, each checked so that keeping it does not apply its tile effect twice: orange and lime
-    /// juice, vodka (ethanol has only expose_obj and expose_mob) and potassium have no expose_turf; water's is contact only
-    /// (slimes, a hotspot quench, the wet floor: other_reagents.dm:138) and has already run once in the splash.
+    /// Whether the puddle on <paramref name="floor"/> keeps <paramref name="reagent"/> after tg's exposure: every reagent
+    /// but those tg's own tile effect has already spent (<see cref="datum_reagent.dm_spent_on_turf"/>).
     /// </summary>
-    public static bool Admits(datum_reagent reagent) => reagent.GetType() is var type
-        && (type == typeof(datum_reagent_consumable_orangejuice) || type == typeof(datum_reagent_consumable_limejuice)
-            || type == typeof(datum_reagent_consumable_ethanol_vodka) || type == typeof(datum_reagent_water) || type == typeof(datum_reagent_potassium));
+    public static bool Admits(datum_reagent reagent, turf floor) => !reagent.dm_spent_on_turf(floor);
 
     /// <summary>The reagents whose own expose_turf turns them into gas on a tile (other_reagents.dm:999, 1031, 1680, 1697).</summary>
     public static bool FormsGas(datum_reagent reagent)
@@ -55,7 +63,7 @@ public static class FloorPuddle
     {
         if (target is not turf_open_floor floor || isgroundlessturf(floor))
             return;
-        var kept = Dm.each_cast<datum_reagent>(source.reagent_list).Where(Admits).Select(r => (object)r.GetType()).ToArray();
+        var kept = Dm.each_cast<datum_reagent>(source.reagent_list).Where(r => Admits(r, floor)).Select(r => (object)r.GetType()).ToArray();
         if (kept.Length == 0)
             return;
         var puddle = On(floor) ?? Dm.@new<obj_effect_decal_cleanable_mixed_spill>(floor);
@@ -157,4 +165,32 @@ public partial class obj_structure_fluff_shower_drain_custodial : obj_structure_
         name = "custodial floor drain";
         desc = "Roll a janitorial cart onto the grate and crowbar its mop bucket empty here.";
     }
+}
+
+// DEVIATION(DV798): the reagents tg's own tile effect spends. Subtypes follow their parent.
+public partial class datum_reagent_oxygen { public override bool dm_spent_on_turf(turf floor) => true; } // gas (other_reagents.dm:999)
+public partial class datum_reagent_nitrogen { public override bool dm_spent_on_turf(turf floor) => true; } // gas (other_reagents.dm:1031)
+public partial class datum_reagent_carbondioxide { public override bool dm_spent_on_turf(turf floor) => true; } // gas (other_reagents.dm:1680)
+public partial class datum_reagent_nitrous_oxide { public override bool dm_spent_on_turf(turf floor) => true; } // gas (other_reagents.dm:1697)
+public partial class datum_reagent_consumable_flour { public override bool dm_spent_on_turf(turf floor) => true; } // its flour decal
+public partial class datum_reagent_consumable_salt { public override bool dm_spent_on_turf(turf floor) => true; } // its salt pile
+public partial class datum_reagent_carbon { public override bool dm_spent_on_turf(turf floor) => true; } // dirt
+public partial class datum_reagent_ants { public override bool dm_spent_on_turf(turf floor) => true; } // its ants decal
+public partial class datum_reagent_confetti { public override bool dm_spent_on_turf(turf floor) => true; } // its confetti decal
+public partial class datum_reagent_glitter { public override bool dm_spent_on_turf(turf floor) => true; } // its glitter decal
+public partial class datum_reagent_uranium { public override bool dm_spent_on_turf(turf floor) => true; } // its glowing goo
+public partial class datum_reagent_toxin_acid { public override bool dm_spent_on_turf(turf floor) => true; } // the tile's acid coating (industrial waste: its own decal)
+public partial class datum_reagent_fuel { public override bool dm_spent_on_turf(turf floor) => true; } // its fuel pool
+public partial class datum_reagent_thermite { public override bool dm_spent_on_turf(turf floor) => true; } // the thermite coating
+public partial class datum_reagent_carpet { public override bool dm_spent_on_turf(turf floor) => true; } // the carpet it lays
+public partial class datum_reagent_metalgen { public override bool dm_spent_on_turf(turf floor) => true; } // the floor it transmutes
+public partial class datum_reagent_blood { public override bool dm_spent_on_turf(turf floor) => true; } // its blood splatter (the blood_reagent element)
+public partial class datum_reagent_firefighting_foam { public override bool dm_spent_on_turf(turf floor) => true; } // its foam
+public partial class datum_reagent_clf3 { public override bool dm_spent_on_turf(turf floor) => true; } // the fire it starts and the floor it burns through
+public partial class datum_reagent_space_cleaner { public override bool dm_spent_on_turf(turf floor) => true; } // it washes the tile, puddle included
+
+// Liquid plasma boils off only at or above its boiling point (toxin_reagents.dm:142); below it, it stays.
+public partial class datum_reagent_toxin_plasma
+{
+    public override bool dm_spent_on_turf(turf floor) => (holder != null ? holder.chem_temp : T20C) >= LIQUID_PLASMA_BP;
 }

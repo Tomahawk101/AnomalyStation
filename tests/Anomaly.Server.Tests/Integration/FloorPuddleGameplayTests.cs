@@ -11,8 +11,8 @@ namespace Anomaly.Server.Tests.Integration;
 
 /// <summary>
 /// DV798 through a real server: a player in combat mode right-clicks the floor beside him with an open beaker (tg's splash,
-/// reagent_containers.dm:146). The liquids a puddle admits stay on the tile as one finite puddle the clients see; the rest is
-/// cleared as in tg.
+/// reagent_containers.dm:146). tg's tile effect runs once, and then the liquid stays on the tile as one finite puddle the
+/// clients see. What tg's effect already turned into something else (gas, its own decal) does not stay as liquid.
 /// </summary>
 public class FloorPuddleGameplayTests
 {
@@ -79,11 +79,11 @@ public class FloorPuddleGameplayTests
     }
 
     [Fact]
-    public void Splashed_juice_stays_as_one_finite_puddle_and_other_reagents_clear_as_in_tg()
+    public void A_splashed_liquid_stays_as_one_finite_puddle_and_flour_becomes_only_its_own_decal()
     {
         var b = Bench.Start(941);
         using var w = b.World;
-        var first = b.Beaker((typeof(datum_reagent_consumable_orangejuice), 18), (typeof(datum_reagent_consumable_sugar), 5));
+        var first = b.Beaker((typeof(datum_reagent_consumable_orangejuice), 18), (typeof(datum_reagent_consumable_flour), 5));
         b.Splash();
         var puddle = b.Puddle();
         Assert.NotNull(puddle);
@@ -91,7 +91,8 @@ public class FloorPuddleGameplayTests
         {
             Assert.Equal(0, Holder(first).total_volume);
             Assert.Equal(18, Units<datum_reagent_consumable_orangejuice>(puddle));
-            Assert.Equal(0, Units<datum_reagent_consumable_sugar>(puddle)); // not admitted: cleared as in tg
+            Assert.Equal(0, Units<datum_reagent_consumable_flour>(puddle)); // spent by its own tile effect
+            Assert.Single(Dm.each<obj_effect_decal_cleanable_food_flour>(b.Floor.contents));
         }
         Assert.True(b.Player.Session.Replica.TryGet(puddle.dm_id, out _), "the puddle reached the client");
 
@@ -119,14 +120,33 @@ public class FloorPuddleGameplayTests
     }
 
     [Fact]
-    public void A_splash_of_only_unadmitted_reagents_leaves_no_puddle()
+    public void Splashed_water_wets_the_floor_as_in_tg_and_stays_as_a_puddle_with_whatever_it_carried()
+    {
+        var b = Bench.Start(944);
+        using var w = b.World;
+        var beaker = b.Beaker((typeof(datum_reagent_water), 20), (typeof(datum_reagent_consumable_sugar), 10));
+        b.Splash();
+        var puddle = b.Puddle();
+        Assert.NotNull(puddle);
+        using (w.World.Enter())
+        {
+            Assert.Equal(0, Holder(beaker).total_volume);
+            Assert.NotNull(b.Floor.GetComponent(typeof(datum_component_wet_floor))); // tg's tile effect, once
+            Assert.Equal(20, Units<datum_reagent_water>(puddle));
+            Assert.Equal(10, Units<datum_reagent_consumable_sugar>(puddle)); // no tile effect: it simply stays
+        }
+        Assert.Equal(0, w.World.RuntimeErrorCount);
+    }
+
+    [Fact]
+    public void A_reagent_that_becomes_gas_on_the_tile_leaves_no_puddle()
     {
         var b = Bench.Start(942);
         using var w = b.World;
-        var sugar = b.Beaker((typeof(datum_reagent_consumable_sugar), 15));
+        var oxygen = b.Beaker((typeof(datum_reagent_oxygen), 15));
         b.Splash();
         using (w.World.Enter())
-            Assert.Equal(0, Holder(sugar).total_volume);
+            Assert.Equal(0, Holder(oxygen).total_volume);
         Assert.Null(b.Puddle());
         Assert.Equal(0, w.World.RuntimeErrorCount);
     }
