@@ -8,6 +8,7 @@ using static Anomaly.Core.Tg.Defines;
 using static Anomaly.Core.Tg.GlobalProcs;
 
 [assembly: DmPortType(typeof(Anomaly.Core.Tg.obj_effect_decal_cleanable_mixed_spill))]
+[assembly: DmPortType(typeof(Anomaly.Core.Tg.obj_structure_fluff_shower_drain_custodial))]
 
 namespace Anomaly.Core.Tg;
 
@@ -35,6 +36,12 @@ public static class FloorPuddle
     /// <summary>The live puddle on <paramref name="floor"/>, or null.</summary>
     public static obj_effect_decal_cleanable_mixed_spill On(turf floor)
         => Dm.each<obj_effect_decal_cleanable_mixed_spill>(floor.contents).FirstOrDefault(puddle => !QDELETED(puddle));
+
+    /// <summary>The working custodial floor drain (DV802) under <paramref name="thing"/>, or null.</summary>
+    public static obj_structure_fluff_shower_drain_custodial DrainUnder(atom thing)
+        => thing.loc is turf floor
+            ? Dm.each<obj_structure_fluff_shower_drain_custodial>(floor.contents).FirstOrDefault(drain => !QDELETED(drain) && Dm.truthy(drain.anchored))
+            : null;
 
     /// <summary>A splash aimed at a puddle lands on its floor, as a splash on the floor would.</summary>
     public static atom SplashTarget(atom target) => target is obj_effect_decal_cleanable_mixed_spill { loc: turf floor } ? floor : target;
@@ -136,5 +143,17 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         object dot = await base.examine(user, __extra);
         Dm.append(ref dot, span_notice(I18n.T("It holds [] units.", ((datum_reagents)reagents).total_volume)));
         return dot;
+    }
+}
+
+// DEVIATION(DV802): the custodial floor drain, a port-owned fixture on tg's shower drain (its art and deconstruction): the one
+// deliberate sink for a janitorial cart's load.
+[DmPath("/obj/structure/fluff/shower_drain/custodial")]
+public partial class obj_structure_fluff_shower_drain_custodial : obj_structure_fluff_shower_drain
+{
+    public obj_structure_fluff_shower_drain_custodial()
+    {
+        name = "custodial floor drain";
+        desc = "Roll a janitorial cart onto the grate and crowbar its mop bucket empty here.";
     }
 }

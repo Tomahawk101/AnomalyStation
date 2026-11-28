@@ -7735,7 +7735,7 @@ default /turf/open/space/basic | /area/space
 145,107: /obj/structure/disposalpipe/segment{dir = 9} | /turf/open/floor/plating | /area/station/maintenance/starboard/greater
 146,107: /turf/closed/wall | /area/station/maintenance/starboard/greater
 147,107: /obj/effect/decal/cleanable/dirt | /obj/structure/cable | /obj/item/restraints/legcuffs/beartrap{pixel_x = -5} | /obj/item/restraints/legcuffs/beartrap{pixel_x = 2; pixel_y = -5} | /obj/machinery/power/apc/auto_name/directional/west | /turf/open/floor/iron | /area/station/service/janitor
-148,107: /obj/effect/decal/cleanable/dirt | /obj/effect/landmark/start/janitor | /turf/open/floor/iron | /area/station/service/janitor
+148,107: /obj/effect/decal/cleanable/dirt | /obj/effect/landmark/start/janitor | /obj/structure/fluff/shower_drain/custodial | /turf/open/floor/iron | /area/station/service/janitor
 149,107: /obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{dir = 1} | /mob/living/basic/lizard/wags_his_tail | /obj/machinery/duct | /turf/open/floor/plating | /area/station/service/janitor
 150,107: /obj/effect/decal/cleanable/dirt | /obj/structure/sink/directional/west | /obj/item/mop | /turf/open/floor/iron | /area/station/service/janitor
 151,107: /turf/closed/wall/r_wall | /area/station/service/janitor
