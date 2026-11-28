@@ -75,7 +75,8 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         object dot = base.Initialize(mapload, __extra);
         if (Dm.eq(dot, INITIALIZE_HINT_QDEL))
             return dot;
-        create_reagents(FloorPuddle.Capacity, NO_REACT);
+        // DEVIATION(DV799): DRAWABLE, so tg's syringe draws a sample from the puddle as from any container (syringes.dm:96).
+        create_reagents(FloorPuddle.Capacity, Dm.bitor(NO_REACT, DRAWABLE));
         RegisterSignal((datum)reagents, COMSIG_REAGENTS_HOLDER_UPDATED, nameof(on_puddle_changed));
         return dot;
     }

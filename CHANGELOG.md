@@ -22,6 +22,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - Hints: more written names, for parts held to a gun ("Attach suppressor", "Load magazine", "Load bullets").
 - Screentips: doors, fire and blast doors, atmos pumps, valves, filters and mixers, and tracking beacons name their actions. /tg/ faithful.
 - Juice splashed on the floor stays as a puddle that holds what was poured, up to 100 units. Other reagents splash as before.
+- A syringe draws a sample from a floor puddle, in the puddle's proportions.
 
 ### Changed
 
