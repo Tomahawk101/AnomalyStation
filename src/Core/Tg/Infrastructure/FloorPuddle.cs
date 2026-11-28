@@ -74,7 +74,7 @@ public static class FloorPuddle
     }
 }
 
-// DEVIATION(DV798): the puddle, a port-owned cleanable with no tg counterpart. It is washed away like any cleanable.
+// DEVIATION(DV798): the puddle, the port's own cleanable with no tg counterpart. It is washed away like any cleanable.
 [DmPath("/obj/effect/decal/cleanable/mixed_spill")]
 public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_cleanable
 {
@@ -146,7 +146,7 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
     }
 }
 
-// DEVIATION(DV802): the custodial floor drain, a port-owned fixture on tg's shower drain (its art and deconstruction): the one
+// DEVIATION(DV802): the custodial floor drain, the port's own fixture on tg's shower drain (its art and deconstruction): the one
 // deliberate sink for a janitorial cart's load.
 [DmPath("/obj/structure/fluff/shower_drain/custodial")]
 public partial class obj_structure_fluff_shower_drain_custodial : obj_structure_fluff_shower_drain
