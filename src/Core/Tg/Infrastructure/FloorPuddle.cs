@@ -32,6 +32,43 @@ public static class FloorPuddle
     /// <summary>The puddle's size, as a mop bucket's (janitor.dm:15).</summary>
     public const float Capacity = 100;
 
+    /// <summary>Units of a liquid in one mole of its gas: the inverse of tg's gas reagents' 1/20 mol a unit (other_reagents.dm:1002).</summary>
+    public const float UnitsPerMole = 20;
+
+    /// <summary>
+    /// DV808: lands water vapor that condenses on <paramref name="tile"/> as water in its floor puddle, made if there is none,
+    /// at the air's <paramref name="temperature"/>: as much of <paramref name="moles"/> as the puddle has room for. Returns the
+    /// moles that condensed; off a solid floor, all of <paramref name="moles"/>, so the vapor goes as in tg.
+    /// </summary>
+    public static async DmTask<float> Condense(turf tile, float temperature, float moles)
+    {
+        if (tile is not turf_open_floor floor || isgroundlessturf(floor))
+            return moles;
+        var puddle = On(floor);
+        float room = puddle?.reagents is datum_reagents pool ? pool.maximum_volume - pool.total_volume : Capacity;
+        float units = min(room, moles * UnitsPerMole);
+        if (units <= 0)
+            return 0;
+        puddle ??= Dm.@new<obj_effect_decal_cleanable_mixed_spill>(floor);
+        await ((datum_reagents)puddle.reagents).add_reagent(typeof(datum_reagent_water), units, reagtemp: temperature);
+        return units / UnitsPerMole;
+    }
+
+    /// <summary>DV808: marks the floor puddle on <paramref name="tile"/>, if any, so that the wash condensing vapor performs there spares it; <see cref="EndSparing"/> clears it.</summary>
+    public static obj_effect_decal_cleanable_mixed_spill SpareFromWash(turf tile)
+    {
+        var puddle = tile == null ? null : On(tile);
+        if (puddle != null)
+            puddle.condensing = true;
+        return puddle;
+    }
+
+    public static void EndSparing(obj_effect_decal_cleanable_mixed_spill puddle)
+    {
+        if (puddle != null)
+            puddle.condensing = false;
+    }
+
     /// <summary>
     /// Whether the puddle on <paramref name="floor"/> keeps <paramref name="reagent"/> after tg's exposure: every reagent
     /// but those tg's own tile effect has already spent (<see cref="datum_reagent.dm_spent_on_turf"/>).
@@ -276,7 +313,13 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         var pool = (datum_reagents)reagents;
         float water = Dm.num(pool.get_reagent_amount(typeof(datum_reagent_water)));
         if (water > 0)
-            Waiting.Detach(evaporate(floor, min(water, Dm.num(seconds_per_tick ?? 2) / WaterDryingSeconds), water));
+        {
+            float dried = min(water, Dm.num(seconds_per_tick ?? 2) / WaterDryingSeconds);
+            // DEVIATION(DV808): water does not dry into air that would condense it straight back (reactions.dm:124: 0.25 mol at 303.15 K or below).
+            if (Dm.num(air.temperature) <= WATER_VAPOR_CONDENSATION_POINT && Dm.num(air.moles[typeof(datum_gas_water_vapor)]) + dried / FloorPuddle.UnitsPerMole >= MOLES_GAS_VISIBLE)
+                dried = 0;
+            Waiting.Detach(evaporate(floor, dried, water));
+        }
         float heat_capacity = Dm.num(pool.heat_capacity());
         if (heat_capacity <= 0 || abs(Dm.num(air.temperature) - pool.chem_temp) <= MINIMUM_TEMPERATURE_DELTA_TO_CONSIDER)
             return null;
@@ -356,12 +399,22 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
     private async DmTask evaporate(turf_open floor, float dried, float water)
     {
         var pool = (datum_reagents)reagents;
-        float temperature = pool.chem_temp;
-        await pool.remove_reagent(typeof(datum_reagent_water), dried);
-        floor.atmos_spawn_air(Dm.text("[]=[];TEMP=[]", GAS_WATER_VAPOR, dried / 20, temperature));
+        if (dried > 0)
+        {
+            float temperature = pool.chem_temp;
+            await pool.remove_reagent(typeof(datum_reagent_water), dried);
+            floor.atmos_spawn_air(Dm.text("[]=[];TEMP=[]", GAS_WATER_VAPOR, dried / FloorPuddle.UnitsPerMole, temperature));
+        }
         if (water - dried > 0)
             await floor.MakeSlippery(TURF_WET_WATER, min_wet_time: 3 * SECONDS, wet_time_to_add: 0);
     }
+
+    /// <summary>DV808: set while condensing vapor washes this puddle's tile (<see cref="FloorPuddle.SpareFromWash"/>).</summary>
+    public bool condensing;
+
+    // DEVIATION(DV808): the wash condensing vapor performs on its tile (_open.dm:537) leaves the tile's puddle, which the water joins.
+    public override async DmTask<object> wash(object clean_types = null, params object[] __extra)
+        => condensing ? null : await base.wash(clean_types, __extra);
 
     public override async DmTask<object> examine(mob user = null, params object[] __extra)
     {

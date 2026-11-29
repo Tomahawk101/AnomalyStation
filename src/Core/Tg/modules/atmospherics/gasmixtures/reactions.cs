@@ -143,10 +143,23 @@ public partial class datum_gas_reaction_standard_water_vapor : datum_gas_reactio
         else if (sw >= WATER_VAPOR_DEPOSITION_POINT && sw <= WATER_VAPOR_CONDENSATION_POINT) // WATER_VAPOR_DEPOSITION_POINT to WATER_VAPOR_CONDENSATION_POINT
         {
             if (!isgroundlessturf(location) && !isnoslipturf(location))
-                await location.water_vapor_gas_act();
+            {
+                var spared = FloorPuddle.SpareFromWash(location); // DEVIATION(DV808): the tile's own wash spares its floor puddle.
+                try
+                {
+                    await location.water_vapor_gas_act();
+                }
+                finally
+                {
+                    FloorPuddle.EndSparing(spared); // DEVIATION(DV808)
+                }
+            }
             consumed = MOLES_GAS_VISIBLE;
         }
 
+        // DEVIATION(DV808): the vapor lands as water in the tile's floor puddle, only as much as the puddle has room for.
+        if (consumed != 0)
+            consumed = await FloorPuddle.Condense(location, sw, consumed);
         if (consumed != 0)
         {
             Dm.remove_at(air.moles, typeof(datum_gas_water_vapor), consumed);
