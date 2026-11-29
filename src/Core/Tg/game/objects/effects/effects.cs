@@ -13,11 +13,18 @@ namespace Anomaly.Core.Tg;
 // M4b slice 1 (the air that moves): /obj/effect/experience_pressure_difference (:36), so the space wind leaves effects
 // where they are. M4b slice 3 (fire): /obj/effect/fire_act (:24), so fire leaves effects alone. M5x slice 1 (explosions):
 // /obj/effect/ex_act (:39), so a blast leaves effects alone. The MetaStation leftovers: attack_hulk (:33), a hulk does not punch effects.
+// take_damage (:21), so a thrown thing or a shot that hits an effect leaves it alone.
 
 // tg: code/game/objects/effects/effects.dm:4
 [DmPath("/obj/effect")]
 public partial class obj_effect : obj
 {
+    // tg: code/game/objects/effects/effects.dm:21
+    public override async DmTask<object> take_damage(object damage_amount = null, string damage_type = null, object damage_flag = null, float? sound_effect = null, object attack_dir = null, float? armour_penetration = null)
+    {
+        return null;
+    }
+
     // tg: code/game/objects/effects/effects.dm:24
     public override async DmTask<object> fire_act(object exposed_temperature = null, object exposed_volume = null)
     {

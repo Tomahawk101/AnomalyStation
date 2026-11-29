@@ -10,7 +10,7 @@ namespace Anomaly.Core.Tg;
 
 /// <summary>
 /// The tg definitions of the interaction chain's guarded procs (<see cref="InertSeam.GuardedProcs"/>) at types whose C#
-/// class does not declare them (docs/ai/specs/types-converter.md 10; D132, DV27): 380 rows over 223 types.
+/// class does not declare them (docs/ai/specs/types-converter.md 10; D132, DV27): 379 rows over 223 types.
 /// <see cref="InertSeam.HasUndeclaredOverride"/> walks a runtime class up to the class whose C# method would run.
 /// </summary>
 internal static partial class UndeclaredOverrides
@@ -314,7 +314,6 @@ internal static partial class UndeclaredOverrides
         (typeof(obj_machinery_mailsorter), "item_interaction"), // /obj/machinery/mailsorter (tg: code/modules/vending/mail.dm:190)
         (typeof(obj_machinery_mailsorter), "on_deconstruction"), // /obj/machinery/mailsorter (tg: code/modules/vending/mail.dm:67)
         (typeof(obj_effect), "attackby"), // /obj/effect (tg: code/game/objects/effects/effects.dm:13)
-        (typeof(obj_effect), "take_damage"), // /obj/effect (tg: code/game/objects/effects/effects.dm:21)
         (typeof(obj_effect_bump_teleporter), "singularity_act"), // /obj/effect/bump_teleporter (tg: code/game/objects/effects/bump_teleporter.dm:26)
         (typeof(obj_effect_bump_teleporter), "singularity_pull"), // /obj/effect/bump_teleporter (tg: code/game/objects/effects/bump_teleporter.dm:29)
         (typeof(obj_effect_beam), "singularity_act"), // /obj/effect/beam (tg: code/game/objects/effects/misc.dm:15)

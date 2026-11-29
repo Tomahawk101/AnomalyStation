@@ -94254,7 +94254,7 @@ proc	/obj/machinery/bci_implanter	Exited	code/modules/wiremod/shell/brain_comput
 type	/obj/effect	/obj	code/game/objects/effects/effects.dm:5	base	obj_effect	1	1
 proc	/obj/effect	attackby	code/game/objects/effects/effects.dm:13	weapon,user,modifiers,attack_modifiers	no	-	proc
 proc	/obj/effect	attack_generic	code/game/objects/effects/effects.dm:18	user,damage_amount,damage_type,damage_flag,sound_effect,armor_penetration	no	-	proc
-proc	/obj/effect	take_damage	code/game/objects/effects/effects.dm:21	damage_amount,damage_type,damage_flag,sound_effect,attack_dir	no	-	proc
+proc	/obj/effect	take_damage	code/game/objects/effects/effects.dm:21	damage_amount,damage_type,damage_flag,sound_effect,attack_dir	yes	full	proc
 proc	/obj/effect	fire_act	code/game/objects/effects/effects.dm:24	exposed_temperature,exposed_volume	yes	full	proc
 proc	/obj/effect	acid_act	code/game/objects/effects/effects.dm:27		yes	full	proc
 proc	/obj/effect	blob_act	code/game/objects/effects/effects.dm:30	B	no	-	proc

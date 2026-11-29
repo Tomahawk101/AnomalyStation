@@ -61,6 +61,58 @@ public class PuddleThrowAndFireGameplayTests
     }
 
     [Fact]
+    public void A_beaker_thrown_at_a_puddle_joins_it_and_hitting_the_puddle_is_no_unported_notice()
+    {
+        var b = FloorPuddleGameplayTests.Bench.Start(963, pen: false);
+        using var w = b.World;
+        var balloons = new List<string>();
+        b.Player.Client.ServerTextReceived += t => { if (t.Type == "balloon") balloons.Add(t.Html); };
+        b.Beaker((typeof(datum_reagent_consumable_orangejuice), 20));
+        b.Splash();
+        var puddle = b.Puddle();
+        Assert.NotNull(puddle);
+
+        // The owner's case: an open beaker of vodka thrown at the juice puddle. tg's throw hits the atom aimed at
+        // (obj/hitby, whose take_damage an effect ignores, effects.dm:21), and the beaker's impact splash joins the puddle.
+        b.Beaker((typeof(datum_reagent_consumable_ethanol_vodka), 10));
+        using (w.World.Enter())
+            b.Me.set_combat_mode(Dm.FALSE);
+        w.Run(Second);
+        b.Player.Session.Keybinding(KeybindingCode.ToggleThrowMode);
+        w.Run(5);
+        Assert.True(b.Player.Session.Click(new ClickTarget(TargetKind.Entity, puddle.dm_id, 0, 0, 0, 16, 16), ClickButton.Left, ClickModifiers.None));
+        w.Run(3 * Second);
+        using (w.World.Enter())
+        {
+            float total = QDELETED(puddle) ? 0 : Holder(puddle).total_volume;
+            _output.WriteLine($"after the throw: puddle {(QDELETED(puddle) ? "gone" : total + " u")}; balloons: {string.Join(" | ", balloons)}");
+            Assert.Same(puddle, FloorPuddle.On(b.Floor));
+            Assert.Equal(30, total, 1);
+        }
+
+        // A crowbar and a bare fist in combat mode, as tg's cleanable takes them (cleanable.dm:126): nothing to hit.
+        b.Hold(loc => Dm.@new<obj_item_crowbar>(loc));
+        using (w.World.Enter())
+            b.Me.set_combat_mode(Dm.TRUE);
+        w.Run(Second);
+        Assert.True(b.Player.Session.Click(new ClickTarget(TargetKind.Entity, puddle.dm_id, 0, 0, 0, 16, 16), ClickButton.Left, ClickModifiers.None));
+        w.Run(Second);
+        using (w.World.Enter())
+            Waiting.NoSleep(b.Me.drop_all_held_items());
+        w.Run(Second);
+        Assert.True(b.Player.Session.Click(new ClickTarget(TargetKind.Entity, puddle.dm_id, 0, 0, 0, 16, 16), ClickButton.Left, ClickModifiers.None));
+        w.Run(Second);
+
+        var guarded = DmWorldState.Of(w.World).DeferredSites.Where(s => s.Contains("mixed_spill", StringComparison.Ordinal)).ToList();
+        _output.WriteLine("deferred sites naming the puddle: " + string.Join(" | ", guarded));
+        Assert.Empty(guarded);
+        Assert.DoesNotContain(balloons, t => t.Contains("not ported yet"));
+        using (w.World.Enter())
+            Assert.False(QDELETED(puddle));
+        Assert.Equal(0, w.World.RuntimeErrorCount);
+    }
+
+    [Fact]
     public void A_thrown_capped_bottle_and_a_dropped_beaker_spill_nothing()
     {
         var b = FloorPuddleGameplayTests.Bench.Start(962, pen: false);

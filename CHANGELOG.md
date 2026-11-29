@@ -49,6 +49,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - Water vapor that condenses on the floor now cleans it and hurts slimes.
 - Glowsticks are now tasty treats, give them to your kids!
 - Floor food now rots over time.
+- Throwing something at a floor puddle, blood or other floor mess no longer shows "not ported yet"; it lands as in tg.
 
 ## [1.19.0-pre-alpha] - 2026-11-29
 
