@@ -193,7 +193,34 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         // DEVIATION(DV801): an ordinary reacting holder, so liquids that meet on the floor react there with tg's recipes.
         create_reagents(FloorPuddle.Capacity, DRAWABLE);
         RegisterSignal((datum)reagents, COMSIG_REAGENTS_HOLDER_UPDATED, nameof(on_puddle_changed));
+        START_PROCESSING(SSobj, this);
         return dot;
+    }
+
+    public override object Destroy(float? force = null)
+    {
+        STOP_PROCESSING(SSobj, this);
+        return base.Destroy(force);
+    }
+
+    // DEVIATION(DV803): a floor puddle shares heat with the air on its tile, as two touching gas mixtures do in tg. Each SSobj
+    // tick it runs tg's gas_mixture/temperature_share (gas_mixture.dm:445) with the puddle as the sharer: its temperature and
+    // its reagents' heat capacity (specific heat times volume, properties.dm:71), at tg's OPEN_HEAT_TRANSFER_COEFFICIENT. The
+    // energy is conserved: the air warms or cools by what the liquid loses or gains. Then the liquid's own reactions run, so a
+    // hot room boils a plasma puddle. In tg only fire, a heater or a held flame changes a container's temperature.
+    public override object process(object seconds_per_tick = null, params object[] __extra)
+    {
+        if (loc is not turf_open { air: datum_gas_mixture air } floor)
+            return null;
+        var pool = (datum_reagents)reagents;
+        float heat_capacity = Dm.num(pool.heat_capacity());
+        if (heat_capacity <= 0 || abs(Dm.num(air.temperature) - pool.chem_temp) <= MINIMUM_TEMPERATURE_DELTA_TO_CONSIDER)
+            return null;
+        float shared = Dm.num(air.temperature_share(null, OPEN_HEAT_TRANSFER_COEFFICIENT, pool.chem_temp, heat_capacity));
+        pool.set_temperature(shared);
+        floor.air_update_turf(FALSE, FALSE);
+        Waiting.Detach(pool.handle_reactions());
+        return null;
     }
 
     private object update_timer;
