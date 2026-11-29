@@ -52,6 +52,13 @@ public static class FloorPuddle
             ? Dm.each<obj_structure_fluff_shower_drain_custodial>(floor.contents).FirstOrDefault(drain => !QDELETED(drain) && Dm.truthy(drain.anchored))
             : null;
 
+    /// <summary>
+    /// The floor a thrown or smashed container's spill (tg's splash_reagents) lands on: the floor it hit; under the person or
+    /// thing it hit; or, off a wall, the floor the container fell onto.
+    /// </summary>
+    public static atom SpillFloor(atom container, atom target)
+        => target is turf_open floor ? floor : get_turf(ismob(target) ? target : container);
+
     /// <summary>A splash aimed at a puddle lands on its floor, as a splash on the floor would.</summary>
     public static atom SplashTarget(atom target) => target is obj_effect_decal_cleanable_mixed_spill { loc: turf floor } ? floor : target;
 

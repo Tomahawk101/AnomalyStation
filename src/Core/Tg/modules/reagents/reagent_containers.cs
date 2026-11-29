@@ -324,7 +324,10 @@ public partial class obj_item_reagent_containers : obj_item
         splash_animation.color = mix_color_from_reagents(holder.reagent_list);
         target.flick_overlay_view(splash_animation, 1.0f * SECONDS);
 
-        await holder.clear_reagents();
+        // DEVIATION(DV798): a thrown or smashed container's spill stays on the floor where it lands; anywhere else the clear
+        // runs as in tg.
+        if (!await FloorPuddle.KeepOnFloor(FloorPuddle.SpillFloor(this, target), holder, splasher))
+            await holder.clear_reagents();
     }
 
     /// Updates the icon of the container when the reagents change. Eats signal args
