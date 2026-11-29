@@ -151,7 +151,7 @@ public partial class datum_gas_reaction_standard_water_vapor : datum_gas_reactio
                 }
                 finally
                 {
-                    FloorPuddle.EndSparing(spared); // DEVIATION(DV808)
+                    FloorPuddle.EndSparing(spared); // DEVIATION(DV808): the mark ends with the wash, even if it throws.
                 }
             }
             consumed = MOLES_GAS_VISIBLE;

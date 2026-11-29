@@ -63,6 +63,7 @@ public static class FloorPuddle
         return puddle;
     }
 
+    /// <summary>DV808: clears the mark <see cref="SpareFromWash"/> set on <paramref name="puddle"/>, if any.</summary>
     public static void EndSparing(obj_effect_decal_cleanable_mixed_spill puddle)
     {
         if (puddle != null)

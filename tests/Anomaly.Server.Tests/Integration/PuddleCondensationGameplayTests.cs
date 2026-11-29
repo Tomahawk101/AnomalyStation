@@ -89,6 +89,10 @@ public class PuddleCondensationGameplayTests
         Assert.True(player.Session.UiAct(ui.Window, "valve"));
         world.Run(Second);
         Assert.True(In(world, () => Dm.truthy(canister.valve_open)), "the valve is open");
+        world.Run(5 * Second);
+        Assert.True(player.Session.UiAct(ui.Window, "valve")); // closed again through the window: a fixed amount let out
+        world.Run(Second);
+        Assert.False(In(world, () => Dm.truthy(canister.valve_open)), "the valve is closed");
 
         // Run until the box's vapor stops falling (after it has risen).
         float last = float.MaxValue, peak = 0;
