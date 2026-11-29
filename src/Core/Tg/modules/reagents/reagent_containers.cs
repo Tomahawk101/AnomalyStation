@@ -176,9 +176,10 @@ public partial class obj_item_reagent_containers : obj_item
 
         await holder.expose(target, TOUCH);
         log_combat(user, target, "splashed", holder.get_reagent_log_string());
-        // DEVIATION(DV798): the liquids a floor puddle admits stay on the floor; the clear below removes the rest.
-        await FloorPuddle.KeepOnFloor(target, holder, user);
-        await holder.clear_reagents();
+        // DEVIATION(DV798): on a solid floor the liquid stays as a puddle (what tg's tile effect spent is removed); anywhere
+        // else the clear runs as in tg.
+        if (!await FloorPuddle.KeepOnFloor(target, holder, user))
+            await holder.clear_reagents();
         return TRUE;
     }
 

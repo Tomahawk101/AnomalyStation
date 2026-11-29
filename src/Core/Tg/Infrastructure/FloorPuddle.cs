@@ -55,41 +55,114 @@ public static class FloorPuddle
     /// <summary>A splash aimed at a puddle lands on its floor, as a splash on the floor would.</summary>
     public static atom SplashTarget(atom target) => target is obj_effect_decal_cleanable_mixed_spill { loc: turf floor } ? floor : target;
 
+    /// <summary>The most tiles one pour or dump may look at while it spreads, so that a huge load cannot stall a tick.</summary>
+    /// <remarks>64 tiles hold 6,400 u, far beyond any container (a janitorial cart holds 250 u); the cost is at most one
+    /// transfer per tile.</remarks>
+    public const int SpreadTiles = 64;
+
     /// <summary>
-    /// After tg's exposure of <paramref name="target"/>, moves what tg's tile effect has not spent of <paramref name="source"/>
-    /// into the puddle on that solid floor. What its 100 units cannot take overflows, one step, onto the open floor tiles
-    /// beside it that have room. The caller's clear_reagents removes whatever is left, as in tg.
+    /// After tg's exposure of <paramref name="target"/>, keeps what tg's tile effect has not spent of <paramref name="source"/>
+    /// on that solid floor. The reagents tg's effect spent are removed, as the caller's clear_reagents would remove them. The
+    /// rest joins the tile's puddle first, so that it mixes and reacts there as one liquid. Whatever is then over the puddle's
+    /// 100 units leaves as a proportional share of the mixture and spreads outward (see <see cref="Spread"/>). What no
+    /// reachable tile has room for goes back into <paramref name="source"/>. Returns false when the target is not a solid
+    /// floor, so the caller clears the container as in tg.
     /// </summary>
-    public static async DmTask KeepOnFloor(atom target, datum_reagents source, mob user = null)
+    public static async DmTask<bool> KeepOnFloor(atom target, datum_reagents source, mob user = null)
     {
         if (target is not turf_open_floor floor || isgroundlessturf(floor))
-            return;
-        // The spent reagents go first, as the caller's clear_reagents would take them, so that the rest moves in proportion.
+            return false;
         foreach (var spent in Dm.each_cast<datum_reagent>(source.reagent_list).Where(r => !Admits(r, floor)).ToArray())
             await source.remove_reagent(spent.type, spent.volume);
-        var tiles = new List<turf_open_floor> { floor };
-        foreach (turf_open_floor beside in Dm.each<turf_open_floor>(get_adjacent_open_turfs(floor)))
+        if (source.total_volume <= 0)
+            return true;
+        var puddle = On(floor) ?? Dm.@new<obj_effect_decal_cleanable_mixed_spill>(floor);
+        var pool = (datum_reagents)puddle.reagents;
+        pool.maximum_volume = pool.total_volume + source.total_volume;
+        await source.trans_to(pool, source.total_volume, transferred_by: user);
+        // DEVIATION(DV801): the pool reacts as the liquid arrives, and a reaction (an explosion) can end the puddle.
+        if (QDELETED(puddle))
+            return true;
+        await Spread(puddle, source, user);
+        if (!QDELETED(puddle))
         {
-            if (!isgroundlessturf(beside) && !Dm.truthy(await beside.is_blocked_turf(TRUE)))
-                tiles.Add(beside);
-        }
-        foreach (turf_open_floor tile in tiles)
-        {
-            if (source.total_volume <= 0)
-                return;
-            var puddle = On(tile) ?? Dm.@new<obj_effect_decal_cleanable_mixed_spill>(tile);
-            var pool = (datum_reagents)puddle.reagents;
-            float room = pool.maximum_volume - pool.total_volume;
-            if (room > 0)
-                await source.trans_to(pool, min(source.total_volume, room), transferred_by: user);
-            // DEVIATION(DV801): the pool reacts as the liquid arrives, and a reaction (an explosion) can end the puddle;
-            // nothing more is poured after that.
-            if (QDELETED(puddle))
-                return;
+            pool.maximum_volume = max(Capacity, pool.total_volume);
             await puddle.update_puddle();
         }
+        return true;
     }
-}
+
+    /// <summary>
+    /// Moves the excess of <paramref name="origin"/>'s puddle over 100 units outward, ring by ring (breadth-first), split
+    /// evenly over each ring's tiles with room; a tile that fills passes its share on. It goes only where air could pass (no
+    /// wall, closed door or window between the tiles). On a solid floor it joins or starts that tile's puddle; onto space it
+    /// is lost. It does not fall to the level below. When no reachable tile within <see cref="SpreadTiles"/> has room, the
+    /// rest goes back into <paramref name="source"/>.
+    /// </summary>
+    private static async DmTask Spread(obj_effect_decal_cleanable_mixed_spill origin, datum_reagents source, mob user)
+    {
+        var pool = (datum_reagents)origin.reagents;
+        float excess = pool.total_volume - Capacity;
+        var seen = new HashSet<turf> { (turf)origin.loc };
+        var ring = new List<turf> { (turf)origin.loc };
+        while (excess > CHEMICAL_VOLUME_ROUNDING && ring.Count > 0 && seen.Count < SpreadTiles)
+        {
+            var next = new List<turf>();
+            foreach (turf from in ring)
+            {
+                foreach (float dir in new[] { NORTH, SOUTH, EAST, WEST })
+                {
+                    if (get_step(from, dir) is turf to && seen.Count < SpreadTiles && seen.Add(to) && Passable(from, to))
+                        next.Add(to);
+                }
+            }
+            var open = next.Where(t => isspaceturf(t) || t is turf_open_floor f && !isgroundlessturf(f)).ToList();
+            while (excess > CHEMICAL_VOLUME_ROUNDING && open.Count > 0)
+            {
+                float share = excess / open.Count;
+                foreach (turf tile in open.ToArray())
+                {
+                    if (isspaceturf(tile))
+                    {
+                        await pool.remove_all(share);
+                        excess -= share;
+                        open.Remove(tile);
+                        continue;
+                    }
+                    var puddle = On(tile) ?? Dm.@new<obj_effect_decal_cleanable_mixed_spill>(tile);
+                    var into = (datum_reagents)puddle.reagents;
+                    float moved = Dm.num(await pool.trans_to(into, min(share, into.maximum_volume - into.total_volume), transferred_by: user));
+                    excess -= moved;
+                    if (!QDELETED(puddle))
+                        await puddle.update_puddle();
+                    // A tile that took less than its share is full (or its puddle reacted away): the others share the rest.
+                    if (moved < share - CHEMICAL_VOLUME_ROUNDING || QDELETED(puddle))
+                        open.Remove(tile);
+                    if (QDELETED(origin))
+                        return;
+                }
+            }
+            ring = next.Where(t => t is turf_open_floor f && !isgroundlessturf(f)).ToList();
+        }
+        if (excess > CHEMICAL_VOLUME_ROUNDING)
+            await pool.trans_to(source, excess, transferred_by: user);
+    }
+
+    /// <summary>
+    /// Whether air could pass between two neighbouring tiles: tg's turf_open/can_atmos_pass (LINDA_system.dm:22) without its
+    /// superconductivity bookkeeping. No closed turf, and no object on either tile (a closed door, a window) blocks the way.
+    /// </summary>
+    private static bool Passable(turf from, turf to)
+    {
+        if (Dm.truthy(from.blocks_air) || Dm.truthy(to.blocks_air))
+            return false;
+        foreach (obj thing in Dm.each<obj>(Dm.add(from.contents, to.contents)))
+        {
+            if (!Dm.truthy(CANATMOSPASS(thing, thing.loc == from ? to : from, 0)))
+                return false;
+        }
+        return true;
+    }}
 
 // DEVIATION(DV798): the puddle, the port's own cleanable with no tg counterpart. It is washed away like any cleanable.
 [DmPath("/obj/effect/decal/cleanable/mixed_spill")]

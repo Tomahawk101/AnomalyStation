@@ -378,11 +378,13 @@ public partial class obj_structure_mop_bucket_janitorialcart : obj_structure_mop
             if (drain == null)
             {
                 await holder.expose(loc);
-                // DEVIATION(DV800): the liquids a floor puddle admits stay on the tile; the clear below removes the rest,
-                // gas-forming reagents included, as in tg.
-                await FloorPuddle.KeepOnFloor(loc, holder, user);
+                // DEVIATION(DV800): on a solid floor the liquid stays as a puddle; what tg's tile effect spent (gas-forming
+                // reagents included) is removed. What no floor nearby has room for stays in the bucket.
+                if (!await FloorPuddle.KeepOnFloor(loc, holder, user))
+                    await holder.clear_reagents();
             }
-            await holder.clear_reagents();
+            else
+                await holder.clear_reagents();
             update_appearance(UPDATE_OVERLAYS);
         }
         return ITEM_INTERACT_SUCCESS;

@@ -21,15 +21,26 @@ public class FloorPuddleGameplayTests
     private static datum_reagents Holder(atom a) => (datum_reagents)a.reagents;
     private static float Units<T>(atom a) where T : datum_reagent => Dm.num(Holder(a).get_reagent_amount(typeof(T)));
 
+    /// <summary>The pen in the test room: the player's tile (10,10) and the floor at (11,10) and (12,10), closed round with windows.</summary>
+    internal static class Pen
+    {
+        public static readonly (int X, int Y)[] Walls = [(9, 10), (10, 9), (10, 11), (11, 9), (11, 11), (12, 9), (12, 11), (13, 10)];
+        public static readonly (int X, int Y)[] Tiles = [(10, 10), (11, 10), (12, 10)];
+
+        public static float Total() => Tiles.Sum(t => FloorPuddle.On(locate(t.X, t.Y, 1)) is { } p ? Holder(p).total_volume : 0);
+
+        public static int Floors() => Tiles.Count(t => locate(t.X, t.Y, 1) is turf_open_floor f && !isgroundlessturf(f));
+    }
+
     internal sealed class Bench
     {
         public RealHeadlessWorld World;
         public RealHeadlessWorld.Player Player;
         public mob_living_carbon_human Me;
         public turf Floor;
-        public ClickTarget Tile = new(TargetKind.Turf, 0, 5, 4, 1);
+        public ClickTarget Tile = new(TargetKind.Turf, 0, 11, 10, 1);
 
-        public static Bench Start(ulong seed)
+        public static Bench Start(ulong seed, bool pen = true, int x = 11, int y = 10)
         {
             var w = new RealHeadlessWorld(new LoopbackOptions { Seed = seed, TimeoutSteps = 2000 });
             var player = w.Join("Chemist");
@@ -37,13 +48,23 @@ public class FloorPuddleGameplayTests
             turf floor;
             using (w.World.Enter())
             {
-                floor = (turf)Waiting.NoSleep(locate(5, 4, 1).ChangeTurf(typeof(turf_open_floor_iron)));
-                Waiting.NoSleep(locate(6, 4, 1).ChangeTurf(typeof(turf_open_floor_iron))); // solid floor beside it, for an overflow
-                Waiting.NoSleep(me.forceMove(locate(4, 4, 1)));
+                floor = (turf)Waiting.NoSleep(locate(x, y, 1).ChangeTurf(typeof(turf_open_floor_iron)));
+                Waiting.NoSleep(locate(12, 10, 1).ChangeTurf(typeof(turf_open_floor_iron))); // solid floor beside it, for an overflow
+                // A closed pen round the player's tile and the two floor tiles, so that every unit poured can be counted.
+                // The pen is floor with a full-tile window on it, which air (and so a spreading puddle) cannot pass.
+                foreach (var (wx, wy) in pen ? Pen.Walls : [])
+                {
+                    Waiting.NoSleep(locate(wx, wy, 1).ChangeTurf(typeof(turf_open_floor_iron)));
+                    Dm.@new<obj_structure_window_fulltile>(locate(wx, wy, 1));
+                }
+                Waiting.NoSleep(locate(14, 10, 1).ChangeTurf(typeof(turf_open_floor_iron))); // beyond the window
+                if (pen)
+                    Waiting.NoSleep(locate(x - 1, y, 1).ChangeTurf(typeof(turf_open_floor_iron))); // laid before the player stands on it
+                Waiting.NoSleep(me.forceMove(locate(x - 1, y, 1)));
                 me.set_combat_mode(Dm.TRUE); // a deliberate splash
             }
             w.Run(Second);
-            return new Bench { World = w, Player = player, Me = me, Floor = floor };
+            return new Bench { World = w, Player = player, Me = me, Floor = floor, Tile = new ClickTarget(TargetKind.Turf, 0, x, y, 1) };
         }
 
         public T Hold<T>(Func<atom, T> make) where T : obj_item
@@ -107,20 +128,39 @@ public class FloorPuddleGameplayTests
             Assert.Equal(12, Units<datum_reagent_consumable_limejuice>(puddle));
         }
 
-        // The puddle holds 100 units; what does not fit overflows onto the open floor beside it, and nothing is lost.
+        // The puddle holds 100 units. A pour joins it first; then whatever is over leaves as a share of the mixture and
+        // spreads to the open floor beside it. Nothing is lost.
         b.Beaker((typeof(datum_reagent_consumable_orangejuice), 50));
         b.Splash();
         var big = b.Beaker((typeof(datum_reagent_consumable_orangejuice), 50));
         b.Splash();
+        float poured = 130; // 18 + 12 + 50 + 50
+        int floors;
         using (w.World.Enter())
         {
             Assert.Equal(FloorPuddle.Capacity, Holder(puddle).total_volume);
             Assert.Equal(0, Holder(big).total_volume);
-            float beside = 0;
-            foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
-                if (FloorPuddle.On(locate(5 + dx, 4 + dy, 1)) is { } spill)
-                    beside += Holder(spill).total_volume;
-            Assert.Equal(30, beside, 2); // 18 + 12 + 50 + 50 poured, 100 on the tile
+            var next = FloorPuddle.On(locate(12, 10, 1));
+            Assert.NotNull(next);
+            // the share keeps the mixture's proportions: lime is 12 of the 130
+            Assert.Equal(12f / 130f, Units<datum_reagent_consumable_limejuice>(next) / Holder(next).total_volume, 2);
+            Assert.Equal(poured, Pen.Total(), 1);
+            floors = Pen.Floors();
+        }
+
+        // Fill the pen. What no reachable tile has room for stays in the beaker; nothing passes the window.
+        var beakers = new List<obj_item_reagent_containers_cup_beaker>();
+        while (poured < floors * FloorPuddle.Capacity + 50)
+        {
+            beakers.Add(b.Beaker((typeof(datum_reagent_consumable_orangejuice), 50)));
+            b.Splash();
+            poured += 50;
+        }
+        using (w.World.Enter())
+        {
+            Assert.Equal(floors * FloorPuddle.Capacity, Pen.Total(), 1);
+            Assert.Equal(poured - floors * FloorPuddle.Capacity, beakers.Sum(beaker => Holder(beaker).total_volume), 1);
+            Assert.Null(FloorPuddle.On(locate(14, 10, 1)));
         }
         Assert.Equal(0, w.World.RuntimeErrorCount);
     }

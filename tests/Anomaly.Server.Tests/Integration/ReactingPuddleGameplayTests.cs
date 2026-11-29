@@ -22,7 +22,7 @@ public class ReactingPuddleGameplayTests
     [Fact]
     public void Vodka_splashed_on_orange_juice_makes_a_screwdriver_puddle_a_syringe_reads_back()
     {
-        var b = FloorPuddleGameplayTests.Bench.Start(951);
+        var b = FloorPuddleGameplayTests.Bench.Start(951, pen: false);
         using var w = b.World;
         b.Beaker((typeof(datum_reagent_consumable_orangejuice), 20));
         b.Splash();
@@ -53,7 +53,7 @@ public class ReactingPuddleGameplayTests
     [Fact]
     public void Water_splashed_on_potassium_explodes_on_the_floor()
     {
-        var b = FloorPuddleGameplayTests.Bench.Start(952);
+        var b = FloorPuddleGameplayTests.Bench.Start(952, pen: false, x: 5, y: 4);
         using var w = b.World;
         b.Beaker((typeof(datum_reagent_potassium), 20));
         b.Splash();
@@ -76,7 +76,7 @@ public class ReactingPuddleGameplayTests
     [Fact]
     public void A_gas_forming_reaction_product_leaves_the_puddle_and_the_rest_stays()
     {
-        var b = FloorPuddleGameplayTests.Bench.Start(953);
+        var b = FloorPuddleGameplayTests.Bench.Start(953, pen: false);
         using var w = b.World;
         b.Beaker((typeof(datum_reagent_water), 25));
         b.Splash();

@@ -21,7 +21,7 @@ public class PuddleSyringeGameplayTests
     [Fact]
     public void A_syringe_draws_a_sample_with_the_puddles_proportions()
     {
-        var b = FloorPuddleGameplayTests.Bench.Start(943);
+        var b = FloorPuddleGameplayTests.Bench.Start(943, pen: false);
         using var w = b.World;
         b.Beaker((typeof(datum_reagent_consumable_orangejuice), 18), (typeof(datum_reagent_consumable_limejuice), 12));
         b.Splash();
