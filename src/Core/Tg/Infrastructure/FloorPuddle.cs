@@ -303,8 +303,10 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
     }
 
     // DEVIATION(DV803): a floor puddle shares heat with the air on its tile, as two touching gas mixtures do in tg. Each SSobj
-    // tick it runs tg's gas_mixture/temperature_share (gas_mixture.dm:445) with the puddle as the sharer: its temperature and
-    // its reagents' heat capacity (specific heat times volume, properties.dm:71), at tg's OPEN_HEAT_TRANSFER_COEFFICIENT. The
+    // tick, on the puddle's own tick, it takes tg's conduction step (temperature_share's formula, gas_mixture.dm:445) between
+    // the air's live state and the puddle: its temperature and its reagents' heat capacity (specific heat times volume,
+    // properties.dm:71), at tg's OPEN_HEAT_TRANSFER_COEFFICIENT. temperature_share itself is not called: it reads the archive
+    // LINDA takes as it processes a tile, which outside that pass is stale (never taken on a sleeping tile). The
     // energy is conserved: the air warms or cools by what the liquid loses or gains. Then the liquid's own reactions run, so a
     // hot room boils a plasma puddle. In tg only fire, a heater or a held flame changes a container's temperature.
     public override object process(object seconds_per_tick = null, params object[] __extra)
@@ -324,8 +326,14 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         float heat_capacity = Dm.num(pool.heat_capacity());
         if (heat_capacity <= 0 || abs(Dm.num(air.temperature) - pool.chem_temp) <= MINIMUM_TEMPERATURE_DELTA_TO_CONSIDER)
             return null;
-        float shared = Dm.num(air.temperature_share(null, OPEN_HEAT_TRANSFER_COEFFICIENT, pool.chem_temp, heat_capacity));
-        pool.set_temperature(shared);
+        // tg's temperature_share (gas_mixture.dm:445) on the air's live state: that proc reads the archive LINDA takes at the
+        // start of its own cell processing, which on a sleeping tile is stale (never taken: 2.7 K), and this runs on the puddle's tick.
+        float air_heat_capacity = Dm.num(air.heat_capacity());
+        if (air_heat_capacity <= MINIMUM_HEAT_CAPACITY)
+            return null;
+        float heat = CALCULATE_CONDUCTION_ENERGY(OPEN_HEAT_TRANSFER_COEFFICIENT * (Dm.num(air.temperature) - pool.chem_temp), heat_capacity, air_heat_capacity);
+        air.temperature = max(Dm.num(air.temperature) - heat / air_heat_capacity, TCMB);
+        pool.set_temperature(max(pool.chem_temp + heat / heat_capacity, TCMB));
         floor.air_update_turf(FALSE, FALSE);
         Waiting.Detach(pool.handle_reactions());
         return null;

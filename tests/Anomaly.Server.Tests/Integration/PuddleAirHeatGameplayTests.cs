@@ -107,10 +107,18 @@ public class PuddleAirHeatGameplayTests
         var puddle = Splash<obj_item_reagent_containers_cup_glass_bottle_juice_orangejuice>(world, player, tile);
         using (world.World.Enter())
         {
-            SetClosetTemperature(250); // a cold room; the puddle is near 300 K
+            // A cold room; the puddle is near 300 K. Only the live air changes: the archive is LINDA's own, taken when it
+            // processes the tile, and the exchange must not depend on it.
+            for (int x = 145; x <= 151; x++)
+                for (int y = 103; y <= 109; y++)
+                    if (locate(x, y, 1) is turf_open { air: datum_gas_mixture room })
+                        room.temperature = 250;
             var air = ((turf_open)tile).air;
             var pool = Holder(puddle);
             float puddleBefore = pool.chem_temp, airBefore = Dm.num(air.temperature);
+            // tg's conduction step (gas_mixture.dm:445) on the live temperatures and heat capacities
+            float heat = CALCULATE_CONDUCTION_ENERGY(Defines.OPEN_HEAT_TRANSFER_COEFFICIENT * (airBefore - puddleBefore), Dm.num(pool.heat_capacity()), Dm.num(air.heat_capacity()));
+            float expectedAir = airBefore - heat / Dm.num(air.heat_capacity());
             double before = Dm.num(air.thermal_energy()) + Dm.num(pool.heat_capacity()) * pool.chem_temp;
             puddle.process(2);
             double after = Dm.num(air.thermal_energy()) + Dm.num(pool.heat_capacity()) * pool.chem_temp;
@@ -118,7 +126,58 @@ public class PuddleAirHeatGameplayTests
             Assert.True(pool.chem_temp < puddleBefore, "the puddle cooled");
             Assert.True(Dm.num(air.temperature) > airBefore, "the air warmed by what the puddle gave up");
             Assert.Equal(before, after, before * 1e-4); // energy conserved, to float rounding
+            Assert.Equal(expectedAir, Dm.num(air.temperature), 0.05f); // and by tg's step on the real 50 K difference
         }
+    }
+
+    // A puddle laid on a tile LINDA has let sleep (its archive never taken) keeps the energy of itself and the air around it,
+    // tick by tick: the exchange works on the air's live state.
+    [MetaServerFact]
+    public void A_puddle_on_a_sleeping_hallway_tile_keeps_the_energy_of_itself_and_the_air_around_it()
+    {
+        const int X = 65, Y = 134; // MetaStation's Port Primary Hallway
+        using var world = new RealHeadlessWorld(new LoopbackOptions { Seed = 97, TimeoutSteps = 40000 },
+            MapJoinTests.MapConfig("metastation", MetaServer.Folder()), strict: false);
+        world.Join("Chemist");
+        world.Run(Second);
+        obj_effect_decal_cleanable_mixed_spill puddle;
+        using (world.World.Enter())
+        {
+            // laid as a splash lands (FloorPuddle.KeepOnFloor), at tg's 300 K, on the still hallway
+            var source = Dm.@new<datum_reagents>(30f);
+            Waiting.NoSleep(source.add_reagent(typeof(datum_reagent_consumable_orangejuice), 30, reagtemp: 300));
+            Waiting.NoSleep(FloorPuddle.KeepOnFloor(locate(X, Y, 1), source));
+            puddle = FloorPuddle.On(locate(X, Y, 1));
+            Assert.NotNull(puddle);
+        }
+        double Energy()
+        {
+            var pool = Holder(puddle);
+            double total = Dm.num(pool.heat_capacity()) * pool.chem_temp;
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                    if (locate(X + dx, Y + dy, 1) is turf_open { air: datum_gas_mixture air })
+                        total += Dm.num(air.thermal_energy());
+            return total;
+        }
+        double start;
+        using (world.World.Enter())
+            start = Energy();
+        double worst = 0;
+        float first = 0;
+        for (int tick = 1; tick <= 100; tick++)
+        {
+            world.Run(1);
+            using (world.World.Enter())
+            {
+                worst = Math.Max(worst, Math.Abs(Energy() - start));
+                if (tick == 30)
+                    first = Holder(puddle).chem_temp;
+            }
+        }
+        _output.WriteLine($"energy of the puddle and the 3x3 of air: {start} J; worst drift over 100 ticks {worst} J; the puddle at tick 30 {first} K");
+        Assert.True(worst <= start * 1e-4, $"the energy drifted by {worst} J of {start} J");
+        Assert.InRange(first, 293f, 300.01f); // a 300 K puddle under 293 K air cools toward it, never past it
     }
 
     [MetaServerFact]
