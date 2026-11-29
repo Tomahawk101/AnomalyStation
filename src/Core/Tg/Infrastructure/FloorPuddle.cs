@@ -227,6 +227,8 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         // DEVIATION(DV799): DRAWABLE, so tg's syringe draws a sample from the puddle as from any container (syringes.dm:96).
         // DEVIATION(DV801): an ordinary reacting holder, so liquids that meet on the floor react there with tg's recipes.
         create_reagents(FloorPuddle.Capacity, DRAWABLE);
+        // DEVIATION(DV807): a hot held item heats the puddle's liquid as it heats a cup's (_cup.dm:46, reagents_item_heatable.dm:14).
+        Waiting.NoSleep(AddElement(typeof(datum_element_reagents_item_heatable)));
         RegisterSignal((datum)reagents, COMSIG_REAGENTS_HOLDER_UPDATED, nameof(on_puddle_changed));
         START_PROCESSING(SSobj, this);
         if (loc is turf floor)
