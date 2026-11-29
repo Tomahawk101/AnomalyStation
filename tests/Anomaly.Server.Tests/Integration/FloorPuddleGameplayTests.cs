@@ -118,9 +118,10 @@ public class FloorPuddleGameplayTests
         }
         Assert.True(b.Player.Session.Replica.TryGet(puddle.dm_id, out _), "the puddle reached the client");
 
-        // A second splash aimed at the puddle itself joins it.
+        // A second splash onto the same floor joins the puddle. It is aimed at the floor: a cup used on the puddle itself
+        // scoops it up, as tg scoops any reagent decal (cleanable.dm:97).
         b.Beaker((typeof(datum_reagent_consumable_limejuice), 12));
-        b.Splash(new ClickTarget(TargetKind.Entity, puddle.dm_id, 0, 0, 0, 16, 16));
+        b.Splash();
         Assert.Same(puddle, b.Puddle());
         using (w.World.Enter())
         {
