@@ -28,6 +28,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - Liquids spilled on the same floor tile react there: vodka on orange juice makes a screwdriver, water on potassium explodes.
 - A floor puddle slowly takes on the temperature of the air around it, so a hot room can boil a plasma puddle without a fire.
 - Kneel and drink from a floor puddle: click it with an empty hand for one gulp after two seconds.
+- A water puddle keeps its floor slippery while it lasts and dries away into the air.
 - MetaStation's janitor closet has a floor drain: crowbar the cart on its grate to empty the mop bucket without a mess.
 
 ### Changed

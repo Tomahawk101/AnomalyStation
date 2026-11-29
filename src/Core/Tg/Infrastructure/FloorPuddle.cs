@@ -248,6 +248,9 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         if (loc is not turf_open { air: datum_gas_mixture air } floor)
             return null;
         var pool = (datum_reagents)reagents;
+        float water = Dm.num(pool.get_reagent_amount(typeof(datum_reagent_water)));
+        if (water > 0)
+            Waiting.Detach(evaporate(floor, min(water, Dm.num(seconds_per_tick ?? 2) / WaterDryingSeconds), water));
         float heat_capacity = Dm.num(pool.heat_capacity());
         if (heat_capacity <= 0 || abs(Dm.num(air.temperature) - pool.chem_temp) <= MINIMUM_TEMPERATURE_DELTA_TO_CONSIDER)
             return null;
@@ -315,6 +318,23 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
     {
         await ((datum_reagents)reagents).expose_temperature(exposed_temperature);
         return null;
+    }
+
+    /// <summary>Seconds a unit of water keeps a floor wet in tg (other_reagents.dm:171: 1.5 s per unit); here, how long a unit of a puddle's water takes to dry.</summary>
+    public const float WaterDryingSeconds = 1.5f;
+
+    // DEVIATION(DV805): a water puddle keeps its floor wet while it lasts and dries away. Its water evaporates at the rate tg
+    // lets a splash keep a floor wet (1.5 s a unit), into the tile's air as water vapour (1/20 mol a unit, as tg's gas
+    // reagents convert), so nothing is lost; while water is left the floor stays wet through tg's own MakeSlippery, and after
+    // it the wet floor dries on tg's own timer. Other liquids do not evaporate.
+    private async DmTask evaporate(turf_open floor, float dried, float water)
+    {
+        var pool = (datum_reagents)reagents;
+        float temperature = pool.chem_temp;
+        await pool.remove_reagent(typeof(datum_reagent_water), dried);
+        floor.atmos_spawn_air(Dm.text("[]=[];TEMP=[]", GAS_WATER_VAPOR, dried / 20, temperature));
+        if (water - dried > 0)
+            await floor.MakeSlippery(TURF_WET_WATER, min_wet_time: 3 * SECONDS, wet_time_to_add: 0);
     }
 
     public override async DmTask<object> examine(mob user = null, params object[] __extra)

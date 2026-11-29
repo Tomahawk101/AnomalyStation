@@ -178,7 +178,7 @@ public class FloorPuddleGameplayTests
         {
             Assert.Equal(0, Holder(beaker).total_volume);
             Assert.NotNull(b.Floor.GetComponent(typeof(datum_component_wet_floor))); // tg's tile effect, once
-            Assert.Equal(20, Units<datum_reagent_water>(puddle));
+            Assert.InRange(Units<datum_reagent_water>(puddle), 17, 20); // it has begun to dry (DV805: 1.5 s a unit)
             Assert.Equal(10, Units<datum_reagent_consumable_sugar>(puddle)); // no tile effect: it simply stays
         }
         Assert.Equal(0, w.World.RuntimeErrorCount);

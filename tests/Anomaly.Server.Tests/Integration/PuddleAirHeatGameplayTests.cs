@@ -14,7 +14,8 @@ namespace Anomaly.Server.Tests.Integration;
 /// <summary>
 /// DV803 on MetaStation's janitor closet, which has real air: a floor puddle shares heat with its tile's air through tg's
 /// temperature_share. A hot room boils a plasma puddle. One exchange conserves the energy of the puddle and the air
-/// together. A fresh water puddle (tg's 300 K liquid on 293 K air) warms its tile by about a degree.
+/// together. A fresh puddle (tg's 300 K liquid on 293 K air) warms its tile toward its own temperature and no further. These use orange juice, which
+/// does not evaporate (DV805), so that they measure the heat sharing alone.
 /// </summary>
 public class PuddleAirHeatGameplayTests
 {
@@ -103,7 +104,7 @@ public class PuddleAirHeatGameplayTests
     {
         var (world, player, tile) = Closet(88);
         using var _ = world;
-        var puddle = Splash<obj_item_reagent_containers_cup_bottle_water>(world, player, tile);
+        var puddle = Splash<obj_item_reagent_containers_cup_glass_bottle_juice_orangejuice>(world, player, tile);
         using (world.World.Enter())
         {
             SetClosetTemperature(250); // a cold room; the puddle is near 300 K
@@ -121,7 +122,7 @@ public class PuddleAirHeatGameplayTests
     }
 
     [MetaServerFact]
-    public void A_fresh_water_puddle_warms_its_tile_by_about_a_degree_and_no_more()
+    public void A_fresh_puddle_warms_its_tile_toward_its_own_temperature_and_no_further()
     {
         var (world, player, tile) = Closet(89);
         using var _ = world;
@@ -131,7 +132,7 @@ public class PuddleAirHeatGameplayTests
             airBefore = Dm.num(((turf_open)tile).air.temperature);
             roomBefore = RoomTemperature();
         }
-        Splash<obj_item_reagent_containers_cup_bottle_water>(world, player, tile);
+        Splash<obj_item_reagent_containers_cup_glass_bottle_juice_orangejuice>(world, player, tile);
         world.Run(10 * Second);
         using (world.World.Enter())
         {
@@ -139,8 +140,8 @@ public class PuddleAirHeatGameplayTests
             // tg makes a new liquid at 300 K (DEFAULT_REAGENT_TEMPERATURE) and station air is 293 K, so a fresh puddle is a
             // little warm: its own tile shows it (about a degree).
             _output.WriteLine($"the tile's air {airBefore} -> {airAfter} K; the closet's mean {roomBefore} -> {roomAfter} K");
-            // A puddle 7 K warmer than the air cannot warm its tile by more than its own excess; in practice about a degree.
-            Assert.True(airAfter - airBefore is > 0 and < 2f, $"the tile moved {airAfter - airBefore} K");
+            // The puddle warms its tile toward its own 300 K and never past it.
+            Assert.True(airAfter > airBefore && airAfter <= 300.01f, $"the tile moved {airAfter - airBefore} K, to {airAfter} K");
         }
     }
 
@@ -156,5 +157,43 @@ public class PuddleAirHeatGameplayTests
                     tiles++;
                 }
         return sum / tiles;
+    }
+
+    // DV805: a water puddle keeps its floor wet through tg's own wet-floor component while it lasts, and dries into vapour.
+    [MetaServerFact]
+    public void A_water_puddle_keeps_its_floor_wet_and_dries_into_the_air()
+    {
+        var (world, player, tile) = Closet(90);
+        using var _ = world;
+        float vapourBefore;
+        using (world.World.Enter())
+            vapourBefore = Vapour();
+        var puddle = Splash<obj_item_reagent_containers_cup_bottle_water>(world, player, tile);
+        world.Run(30 * Second);
+        using (world.World.Enter())
+        {
+            float water = QDELETED(puddle) ? 0 : Dm.num(Holder(puddle).get_reagent_amount(typeof(datum_reagent_water)));
+            _output.WriteLine($"after 30 s: {water} u of water left; floor wet {tile.GetComponent(typeof(datum_component_wet_floor)) != null}");
+            Assert.InRange(water, 1, 15); // 30 u at 1.5 s a unit: about 10 u left
+            Assert.NotNull(tile.GetComponent(typeof(datum_component_wet_floor)));
+        }
+        world.Run(30 * Second);
+        using (world.World.Enter())
+        {
+            float gained = Vapour() - vapourBefore;
+            _output.WriteLine($"after 60 s: puddle {(QDELETED(puddle) ? "gone" : Holder(puddle).total_volume + " u")}; vapour gained {gained} mol");
+            Assert.True(QDELETED(puddle), "the puddle dried away");
+            Assert.InRange(gained, 1.2f, 1.6f); // 30 u is 1.5 mol of vapour; nothing lost
+        }
+
+        static float Vapour()
+        {
+            float total = 0;
+            for (int x = 145; x <= 151; x++)
+                for (int y = 103; y <= 109; y++)
+                    if (locate(x, y, 1) is turf_open { air: datum_gas_mixture air })
+                        total += Dm.num(air.moles[typeof(datum_gas_water_vapor)]);
+            return total;
+        }
     }
 }
