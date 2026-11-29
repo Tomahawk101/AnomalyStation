@@ -235,6 +235,14 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         update_appearance();
     }
 
+    // DEVIATION(DV798): fire does not burn a puddle away as it does a tg decal (decal.dm:36); like a reagent container's
+    // reagents_exposed_on_fire (reagent_containers.dm:85) it heats the liquid, so a burning floor boils a plasma puddle.
+    public override async DmTask<object> fire_act(object exposed_temperature = null, object exposed_volume = null)
+    {
+        await ((datum_reagents)reagents).expose_temperature(exposed_temperature);
+        return null;
+    }
+
     public override async DmTask<object> examine(mob user = null, params object[] __extra)
     {
         object dot = await base.examine(user, __extra);

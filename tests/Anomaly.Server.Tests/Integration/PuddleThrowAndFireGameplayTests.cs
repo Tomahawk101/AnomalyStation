@@ -14,7 +14,8 @@ namespace Anomaly.Server.Tests.Integration;
 /// <summary>
 /// DV798 through a real server. A thrown open container spills, by tg's own impact splash (reagent_containers.dm:224-276),
 /// and that spill now stays on the floor as a puddle. A capped bottle does not splash in tg, and putting a container down
-/// does not either.
+/// does not either. Fire on a puddle's tile heats its liquid, as a container's reagents_exposed_on_fire does, instead of
+/// burning the decal away, so a plasma puddle boils.
 /// </summary>
 public class PuddleThrowAndFireGameplayTests
 {
@@ -94,5 +95,63 @@ public class PuddleThrowAndFireGameplayTests
             Assert.Equal(0, AllPuddles(b));
         }
         Assert.Equal(0, w.World.RuntimeErrorCount);
+    }
+
+    [MetaServerFact]
+    public void A_fire_on_a_plasma_puddles_tile_boils_it_instead_of_burning_the_puddle_away()
+    {
+        using var world = new RealHeadlessWorld(new LoopbackOptions { Seed = 86, TimeoutSteps = 20000 },
+            MapJoinTests.MapConfig("metastation", MetaServer.Folder()), strict: false);
+        var player = world.Join("Chemist");
+        var me = (mob_living_carbon_human)world.MobOf(player);
+        turf tile;
+        using (world.World.Enter())
+        {
+            tile = locate(148, 107, 1);
+            Waiting.NoSleep(me.forceMove(locate(149, 107, 1)));
+            me.set_combat_mode(Dm.TRUE);
+            Waiting.NoSleep(me.drop_all_held_items());
+            Waiting.NoSleep(me.put_in_active_hand(Dm.@new<obj_item_reagent_containers_cup_bottle_plasma>(me.loc)));
+        }
+        world.Run(Second);
+        Assert.True(player.Session.Click(new ClickTarget(TargetKind.Turf, 0, 148, 107, 1), ClickButton.Right, ClickModifiers.None));
+        world.Run(Second);
+        obj_effect_decal_cleanable_mixed_spill puddle;
+        float plasmaBefore;
+        using (world.World.Enter())
+        {
+            puddle = FloorPuddle.On(tile);
+            Assert.NotNull(puddle);
+            Assert.Equal(30, Dm.num(Holder(puddle).get_reagent_amount(typeof(datum_reagent_toxin_plasma))), 1);
+            plasmaBefore = Dm.num(((turf_open)tile).air.moles[typeof(datum_gas_plasma)]);
+            // A fire on the tile (staged). A lasting fire's hotspot exposes everything on its tile on each of its ticks
+            // (LINDA_fire.dm:211-215), and each exposure moves the liquid 2% of the way to the fire's heat (holder.dm:769), so
+            // the tile burns for ten ticks.
+            ((turf_open)tile).hotspot_expose(1000, 100);
+            for (int burning = 0; burning < 10; burning++)
+            {
+                foreach (atom thing in Dm.each<atom>(tile.contents).ToArray())
+                {
+                    if (!QDELETED(thing))
+                        Waiting.NoSleep(thing.fire_act(1000, 100));
+                }
+            }
+        }
+        world.Run(Second);
+        using (world.World.Enter())
+        {
+            float left = QDELETED(puddle) ? 0 : Dm.num(Holder(puddle).get_reagent_amount(typeof(datum_reagent_toxin_plasma)));
+            float gas = 0, co2 = 0;
+            for (int x = 144; x <= 152; x++)
+                for (int y = 103; y <= 111; y++)
+                    if (locate(x, y, 1) is turf_open { air: datum_gas_mixture a })
+                    {
+                        gas += Dm.num(a.moles[typeof(datum_gas_plasma)]);
+                        co2 += Dm.num(a.moles[typeof(datum_gas_carbon_dioxide)]);
+                    }
+            _output.WriteLine($"after the fire: puddle {(QDELETED(puddle) ? "gone" : left + " u")}; air plasma {plasmaBefore} -> {gas} mol; CO2 {co2} mol");
+            Assert.Equal(0, left);
+            Assert.True(gas > plasmaBefore + 1 || co2 > 1, "the puddle's plasma reached the air rather than vanishing with the decal");
+        }
     }
 }
