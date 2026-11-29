@@ -59,6 +59,41 @@ public static class FloorPuddle
     public static atom SpillFloor(atom container, atom target)
         => target is turf_open floor ? floor : get_turf(ismob(target) ? target : container);
 
+    /// <summary>A cup's gulp (_cup.dm:19), the amount one drink from a floor puddle takes.</summary>
+    public const float Gulp = 5;
+
+    /// <summary>
+    /// DV804: <paramref name="drinker"/> kneels by <paramref name="puddle"/> for two seconds and swallows one gulp, with a
+    /// cup's checks (reagent_containers.dm:182 canconsume) and a cup's messages, transfer and sound (_cup.dm:114-170).
+    /// </summary>
+    public static async DmTask Drink(obj_effect_decal_cleanable_mixed_spill puddle, mob_living_carbon drinker)
+    {
+        var pool = (datum_reagents)puddle.reagents;
+        if (!Dm.truthy(pool.total_volume))
+        {
+            to_chat(drinker, span_warning(I18n.T("[] is empty!", puddle)));
+            return;
+        }
+        string covered = Dm.truthy(drinker.is_mouth_covered(ITEM_SLOT_HEAD)) ? "headgear" : Dm.truthy(drinker.is_mouth_covered(ITEM_SLOT_MASK)) ? "mask" : null;
+        if (covered != null)
+        {
+            to_chat(drinker, span_warning(I18n.T("You have to remove your [] first!", covered)));
+            return;
+        }
+        if (Dm.truthy(DOING_INTERACTION_WITH_TARGET(drinker, puddle)))
+            return;
+        drinker.visible_message(span_notice(I18n.T("[] kneels down to drink from [].", drinker, puddle)), ignored_mobs: Dm.list(drinker));
+        to_chat(drinker, span_notice(I18n.T("You kneel down to drink from [].", puddle)));
+        if (!Dm.truthy(await do_after(drinker, 2 * SECONDS, puddle)))
+            return;
+        if (QDELETED(puddle) || !Dm.truthy(pool.total_volume))
+            return;
+        drinker.visible_message(span_notice(I18n.T("[] drinks from [].", drinker, puddle)), ignored_mobs: Dm.list(drinker));
+        to_chat(drinker, span_notice(I18n.T("You swallow a gulp of [].", puddle)));
+        await pool.trans_to(drinker, Gulp, transferred_by: drinker, methods: INGEST);
+        playsound(drinker, Dm.resource("sound/items/drink.ogg"), rand(10, 50), TRUE);
+    }
+
     /// <summary>A splash aimed at a puddle lands on its floor, as a splash on the floor would.</summary>
     public static atom SplashTarget(atom target) => target is obj_effect_decal_cleanable_mixed_spill { loc: turf floor } ? floor : target;
 
@@ -260,6 +295,18 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         icon_state = pool.total_volume >= 25 ? "floor1" : "hitsplatter1";
         color = mix_color_from_reagents(pool.reagent_list);
         update_appearance();
+    }
+
+    // DEVIATION(DV804): drinking from a floor puddle. tg has no way to drink off the floor. With an empty active hand and combat
+    // mode off, a left click on a puddle kneels for two seconds and takes one gulp, shaped on a cup's self-drink
+    // (_cup.dm:114-170): its canconsume checks and messages, one gulp_size of 5 u by INGEST, the swallow message, the drink sound.
+    public override async DmTask<object> attack_hand(mob user = null, DmList modifiers = null, params object[] __extra)
+    {
+        object dot = await base.attack_hand(user, modifiers, __extra);
+        if (Dm.truthy(dot) || user is not mob_living_carbon drinker || Dm.truthy(drinker.combat_mode) || drinker.get_active_held_item() != null)
+            return dot;
+        await FloorPuddle.Drink(this, drinker);
+        return TRUE;
     }
 
     // DEVIATION(DV798): fire does not burn a puddle away as it does a tg decal (decal.dm:36); like a reagent container's

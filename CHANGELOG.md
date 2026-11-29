@@ -27,6 +27,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - A janitorial cart dumped with a crowbar leaves its liquid on the floor as a puddle. Gases escape as before.
 - Liquids spilled on the same floor tile react there: vodka on orange juice makes a screwdriver, water on potassium explodes.
 - A floor puddle slowly takes on the temperature of the air around it, so a hot room can boil a plasma puddle without a fire.
+- Kneel and drink from a floor puddle: click it with an empty hand for one gulp after two seconds.
 - MetaStation's janitor closet has a floor drain: crowbar the cart on its grate to empty the mop bucket without a mess.
 
 ### Changed
