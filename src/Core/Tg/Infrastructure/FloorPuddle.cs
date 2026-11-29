@@ -229,13 +229,37 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         create_reagents(FloorPuddle.Capacity, DRAWABLE);
         RegisterSignal((datum)reagents, COMSIG_REAGENTS_HOLDER_UPDATED, nameof(on_puddle_changed));
         START_PROCESSING(SSobj, this);
+        if (loc is turf floor)
+            RegisterSignal(floor, COMSIG_ATOM_ENTERED, nameof(on_entered));
         return dot;
     }
 
     public override object Destroy(float? force = null)
     {
         STOP_PROCESSING(SSobj, this);
+        if (loc is turf floor)
+            UnregisterSignal(floor, COMSIG_ATOM_ENTERED);
         return base.Destroy(force);
+    }
+
+    /// <summary>How much of the mix a barefoot or crawling step onto a puddle takes (DV806): a fifth of a gulp.</summary>
+    public const float Touch = 1;
+
+    // DEVIATION(DV806): a barefoot or crawling step onto a puddle gets some of the mix on the skin, through tg's own touch
+    // exposure (trans_to with TOUCH: each reagent's expose_mob and its touch protection decide what that does). Anyone
+    // standing in shoes is not touched. tg has no floor liquid to step in; this is how a salt pile (food.dm:44) reacts to
+    // someone entering its tile.
+    [SignalHandler]
+    public void on_entered(datum source = null, atom_movable arrived = null, atom old_loc = null, DmList old_locs = null)
+    {
+        if (arrived is not mob_living_carbon walker || QDELETED(this))
+            return;
+        bool barefoot = walker is not mob_living_carbon_human human || human.shoes == null;
+        if (!barefoot && !Dm.eq(walker.body_position, LYING_DOWN))
+            return;
+        var pool = (datum_reagents)reagents;
+        if (pool.total_volume > 0)
+            Waiting.Detach(pool.trans_to(walker, min(Touch, pool.total_volume), transferred_by: walker, methods: TOUCH));
     }
 
     // DEVIATION(DV803): a floor puddle shares heat with the air on its tile, as two touching gas mixtures do in tg. Each SSobj

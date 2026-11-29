@@ -29,6 +29,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - A floor puddle slowly takes on the temperature of the air around it, so a hot room can boil a plasma puddle without a fire.
 - Kneel and drink from a floor puddle: click it with an empty hand for one gulp after two seconds.
 - A water puddle keeps its floor slippery while it lasts and dries away into the air.
+- Walking barefoot or crawling through a puddle gets a little of it on your skin; shoes keep it off.
 - MetaStation's janitor closet has a floor drain: crowbar the cart on its grate to empty the mop bucket without a mess.
 
 ### Changed
