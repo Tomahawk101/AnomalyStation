@@ -260,7 +260,8 @@ public static class FloorPuddle
                 return false;
         }
         return true;
-    }}
+    }
+}
 
 // DEVIATION(DV798): the puddle, the port's own cleanable with no tg counterpart. It is washed away like any cleanable.
 [DmPath("/obj/effect/decal/cleanable/mixed_spill")]
