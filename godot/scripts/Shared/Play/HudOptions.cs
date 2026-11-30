@@ -12,6 +12,16 @@ public enum HandsArrangement : byte
     Together,
 }
 
+/// <summary>Where a container the player opens shows its cells.</summary>
+public enum ContainerView : byte
+{
+    /// <summary>In the inventory overlay's storage column (upstream's).</summary>
+    Inventory,
+
+    /// <summary>DEVIATION(DV809): in a compact panel over the hands' row, the world still in view (<see cref="CompactContainer"/>).</summary>
+    Compact,
+}
+
 /// <summary>
 /// The HUD's own options, in the options file as <c>hud.NAME=VALUE</c> lines (<see cref="PlayOptions"/>). Every default draws the HUD as it is
 /// without them and writes no line, so a file that never set one saves as before; each is read every frame, so a change shows at once.
@@ -33,6 +43,9 @@ public sealed class HudOptions
     /// <summary>DV795: the top-left action row shows all nine slots, the empty ones too (<c>hud.action_row=all</c>); off, only the slots holding an action.</summary>
     public bool ActionRow { get; set; }
 
+    /// <summary>DV809: where an opened container shows (<c>hud.containers</c>), in the inventory by default.</summary>
+    public ContainerView Containers { get; set; } = ContainerView.Inventory;
+
     public void AppendTo(StringBuilder sb)
     {
         if (Hands == HandsArrangement.Together)
@@ -45,6 +58,8 @@ public sealed class HudOptions
             sb.Append("hud.worn_open=on\n");
         if (ActionRow)
             sb.Append("hud.action_row=all\n");
+        if (Containers == ContainerView.Compact)
+            sb.Append("hud.containers=compact\n");
     }
 
     /// <summary>Sets one option by its name after <c>hud.</c>; false with the problem when the name or value is wrong.</summary>
@@ -79,6 +94,12 @@ public sealed class HudOptions
                 return true;
             case "action_row":
                 problem = "expected all or filled";
+                return false;
+            case "containers" when value is "inventory" or "compact":
+                Containers = value == "compact" ? ContainerView.Compact : ContainerView.Inventory;
+                return true;
+            case "containers":
+                problem = "expected inventory or compact";
                 return false;
             default:
                 problem = "unknown HUD option";

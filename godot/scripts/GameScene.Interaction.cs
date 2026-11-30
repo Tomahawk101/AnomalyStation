@@ -101,8 +101,8 @@ public partial class GameScene
         windows.AddChild(_storageWindow);
         _storageWindow.Bind(replica, textures, HudGroup.Storage, "Open container", "storage", _options, SaveOptions);
         // slice 4B-2: a storage the Tab inventory lists is shown in its right column, never in tg's window
-        _storageWindow.Suppress = items => _session != null && InventoryRules.ListedWindow(items, _session.Storages.Storages,
-            App.NowSeconds - _actedOn.At < InventoryRules.ActedOnSeconds ? _actedOn.Item : 0);
+        _storageWindow.Suppress = items => _session != null && (_listedStorage = InventoryRules.ListedStorage(items, _session.Storages.Storages,
+            App.NowSeconds - _actedOn.At < InventoryRules.ActedOnSeconds ? _actedOn.Item : 0)) != 0;
         // Version 17: BYOND draws the dragged object's icon at the pointer; above the HUD and the windows.
         var dragLayer = new CanvasLayer { Name = "Drag", Layer = 3 };
         AddChild(dragLayer); // stays with the windows: a thing dragged out of an open container
@@ -532,7 +532,7 @@ public partial class GameScene
         else if (listed != 0 && listed != _closedListed)
         {
             _closedListed = listed;
-            OpenInventoryFor();
+            OpenContainer(_listedStorage);
             _session.Click(new ClickTarget(TargetKind.Screen, listed, 0, 0, 0, 16, 16), ClickButton.Left, ClickModifiers.None);
             if (App.Instance.Args.Automated)
                 GD.Print($"[anomaly] storage window: a listed storage opened by tg's click, shown in the Tab inventory (tg's window closed, screen #{listed})");
@@ -541,7 +541,7 @@ public partial class GameScene
         // (the flag is taken only on the human HUD, so a container still open at join turns it on once that HUD is up)
         if (InventoryRules.TabOnForOther(_hudLayer.HumanHud, _session?.Storages))
         {
-            OpenInventoryFor();
+            OpenContainer(_hudLayer.OtherStorage);
             if (App.Instance.Args.Automated)
                 GD.Print($"[anomaly] storage window: the other container #{_hudLayer.OtherStorage} opened, shown in the Tab inventory");
         }
@@ -552,6 +552,7 @@ public partial class GameScene
             if (App.Instance.Args.Automated)
                 GD.Print("[anomaly] strip: tg's strip window opened, shown in the Tab inventory");
         }
+        UpdateCompact();
 
         if (_radialModel.Phase == RadialPhase.Pressed && _radialModel.Update(now))
             OpenRadial();
@@ -616,6 +617,8 @@ public partial class GameScene
         // ui-overhaul.md section 6: the prompts stand beside the crosshair, or beside the free pointer when it aims at the world (cursor mode)
         _chatLines.PromptAnchor = pointerAim ? GetViewport().GetMousePosition() : view / 2f;
         _chatLines.PromptReach = pointerAim ? KeyChips.PointerReach : _crosshair.Extent;
+        if (_hudLayer != null)
+            _hudLayer.CrosshairReach = _crosshair.Extent; // DV809: the compact container view stays under the crosshair drawn now
         // beside the crosshair they end before the vitals and their chips, their text cut (the free pointer's block keeps its own room)
         _chatLines.PromptRightEdge = pointerAim || _hudLayer == null ? float.PositiveInfinity : _hudLayer.PanelLeftEdge;
         _chatLines.TextScale = metrics.TextScale; // scales with the HUD
@@ -1526,6 +1529,8 @@ public partial class GameScene
     {
         // slice 4E: V and Shift+V are the inventory key with the backpack's or the belt's panel scrolled into view when it opens
         StoragePlace? panel = action switch { PlayAction.OpenBackpack => StoragePlace.Back, PlayAction.OpenBelt => StoragePlace.Belt, _ => null };
+        if (panel is StoragePlace place && CompactKey(place))
+            return;
         if (panel != null)
             action = PlayAction.Inventory;
         if (action is PlayAction.Inventory && _hudLayer?.HumanHud != true)
@@ -1863,7 +1868,7 @@ public partial class GameScene
 
     private void ReopenOther()
     {
-        OpenInventoryFor();
+        OpenContainer(_hudLayer.OtherStorage);
         if (App.Instance.Args.Automated)
             GD.Print($"[anomaly] storage window: the other container #{_hudLayer.OtherStorage} opened again by tg's way, shown in the inventory");
     }
@@ -1891,9 +1896,15 @@ public partial class GameScene
         _inventoryOpen = open;
     }
 
-    // DV694: Esc with nothing else over the view closes the inventory overlay and returns to the view (true: it was open)
+    // DV694: Esc with nothing else over the view closes the inventory overlay and returns to the view (true: it was open); DV809: or the compact
+    // container view (the upkeep in UpdateCompact gives the view back the cursor its opening freed)
     private bool CloseInventory()
     {
+        if (_hudLayer.CompactShown)
+        {
+            _hudLayer.CompactStorage = 0;
+            return true;
+        }
         if (!InventoryShown)
             return false;
         SetView((false, false));
@@ -1903,6 +1914,70 @@ public partial class GameScene
     // DV694: something tg opened that the inventory shows (a container, a strip window, a listed storage's window): the inventory opens
     private void OpenInventoryFor() => SetView(TabInventory.InventoryEvent(_mouse.CursorMode, _inventoryOpen, _hudLayer.HumanHud));
 
+    private long _listedStorage; // DV809: the listed storage tg's storage window showed when it was last suppressed
+    private bool _compactFreed; // DV809: the compact view's opening freed the cursor, so its closing captures it again
+
+    // DV809: whether `storage` opens in the compact view now (CompactContainer.Opens); its panel is read from the session's models as they are now
+    private bool CompactOpens(long storage) => CompactContainer.Opens(_options.Hud.Containers, storage, InventoryShown, _hudLayer.HumanHud, _hudLayer.CompactRoom,
+        CompactContainer.HasPanel(_session?.Storages.Storages, _session?.Hotbar, storage));
+
+    // DEVIATION(DV809): a container opened (held, worn or another) shows in the compact container view, the world in view, where the option says
+    // so and the inventory is not open; else the inventory opens on it as before. The cursor is freed for its clicks and drags.
+    private void OpenContainer(long storage)
+    {
+        if (!CompactOpens(storage))
+        {
+            OpenInventoryFor();
+            return;
+        }
+        _hudLayer.CompactStorage = storage;
+        if (!_mouse.CursorMode)
+        {
+            SetView((true, false));
+            _compactFreed = true;
+        }
+        if (App.Instance.Args.Automated)
+            GD.Print($"[anomaly] compact container: #{storage} opened");
+    }
+
+    // DV809: in the compact view the open-backpack and open-belt keys open the storage worn there in it, as tg's opening does (the notice, its rustle),
+    // or close it when it shows; false where the inventory takes the key (the option off, the inventory open, no such storage or no panel for it)
+    private bool CompactKey(StoragePlace place)
+    {
+        long storage = _session?.Storages.At(place)?.Entity ?? 0;
+        if (!CompactOpens(storage))
+            return false;
+        if (_hudLayer.CompactStorage == storage)
+        {
+            _hudLayer.CompactStorage = 0;
+            return true;
+        }
+        OpenContainer(storage);
+        if (_inventoryNotice.Opened(true, _hudLayer.HumanHud, App.NowSeconds))
+            _session.InventoryOpened();
+        return true;
+    }
+
+    // DV809: the compact view stays open whatever the cursor does (the cursor key let go, a window closing) and through the inventory; one closed
+    // (Esc, the open key again, its storage gone, HudLayer) gives the view back the cursor its opening freed. Where the screen no longer has room for
+    // it (the window made smaller, the crosshair or the chips grown), its container moves to the inventory, so it never vanishes.
+    private void UpdateCompact()
+    {
+        if (_hudLayer.CompactStorage != 0 && !_hudLayer.CompactRoom && !InventoryShown)
+        {
+            (_hudLayer.CompactStorage, _compactFreed) = (0, false);
+            OpenInventoryFor();
+            if (App.Instance.Args.Automated)
+                GD.Print("[anomaly] compact container: no room left for it, shown in the inventory");
+            return;
+        }
+        if (!_compactFreed || _hudLayer.CompactStorage != 0)
+            return;
+        _compactFreed = false;
+        if (_mouse.CursorMode && !InventoryShown)
+            SetView((false, false));
+    }
+
     // Cursor mode was turned on or off (by Tab or by a window, MouseOwner); the pointer follows in SyncMouse.
     private void CursorModeChanged()
     {
@@ -1911,7 +1986,10 @@ public partial class GameScene
         if (_inventoryMenu)
             EndInventoryMenu();
         if (!_mouse.CursorMode)
+        {
             _inventoryOpen = false; // DV694: the inventory overlay is never shown with the view captured
+            _compactFreed = false; // DV809: the compact view stays open, and its closing has no cursor of its own to give back
+        }
         _drag.Cancel(); // version 17: a cursor-mode drag ends with cursor mode
         if (!_mouse.CursorMode)
             _actionsView?.SetOpen(false); // section 15: the actions menu needs the pointer: it closes with cursor mode (Tab)
