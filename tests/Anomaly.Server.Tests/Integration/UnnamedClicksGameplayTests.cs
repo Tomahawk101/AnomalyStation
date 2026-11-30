@@ -11,9 +11,10 @@ using static Anomaly.Core.Tg.GlobalProcs;
 namespace Anomaly.Server.Tests.Integration;
 
 /// <summary>
-/// DV760, through a real server and a headless client: a click upstream's screentip names nothing for, which DV694's entry labels by the click
-/// ("Left click", "Alt-click"), is hidden in Basic and shown as "Use" on its own key in All, never under the radial's key; Classic is upstream's
-/// answer (no Pick up). Each "Use", pressed, does that click.
+/// DV760, through a real server and a headless client: no Basic or All line names a click by the click itself ("Left click", "Alt-click"); an
+/// item on the floor is "Pick up" in Basic and All and takes no wheel entry's place, and Classic is upstream's answer (no Pick up, the wheel's
+/// "Left click"). The clicks here have written names (DV764), each on its own key in every mode, and each, pressed, does its click. The rule for a
+/// click with no written name (hidden in Basic, "Use" on its own key in All) is covered by HintModesTests.
 /// </summary>
 public class UnnamedClicksGameplayTests
 {
@@ -44,7 +45,7 @@ public class UnnamedClicksGameplayTests
     private static bool Entry(ContextHintsMessage hints, string label) => hints.Hints.Contains(new ContextHint(ClickButton.Left, ClickModifiers.None, label, ContextHintAction.Extra));
 
     [Fact]
-    public void A_click_upstream_labels_by_the_click_is_use_on_its_own_key_in_all_and_hidden_in_basic()
+    public void A_click_upstream_labels_by_the_click_shows_no_click_name_and_pressed_does_its_click()
     {
         using var w = new RealHeadlessWorld(new LoopbackOptions { Seed = 4606, TimeoutSteps = 12000 });
         RealHeadlessWorld.Player alice = w.Join("Alice");
@@ -96,39 +97,41 @@ public class UnnamedClicksGameplayTests
         }
 
 
-        // the Russian revolver on the floor: Pick up on the left click, its Alt clicks as Use in All
+        // the Russian revolver on the floor: Pick up on the left click; its Alt click is "Spin chamber" (DV764) on its key in every mode; the trigger
+        // pause works only held, so off the hands its Alt+right click is no entry
         ContextHintsMessage floor = Look(On(russian));
         NoClickNames(floor);
-        Assert.Equal(new[] { "LMB Pick up", "Ctrl+LMB Pull" }, Lines(floor, HintMode.Basic));
-        Assert.Equal(new[] { "LMB Pick up", "Alt+E Use", "Ctrl+LMB Pull", "Shift+LMB Examine", "Alt+RMB Use" }, Lines(floor, HintMode.All));
+        Assert.Equal(new[] { "LMB Pick up", "Alt+E Spin chamber" }, Lines(floor, HintMode.Basic));
+        Assert.Equal(new[] { "LMB Pick up", "Alt+E Spin chamber", "Ctrl+LMB Pull", "Shift+LMB Examine" }, Lines(floor, HintMode.All));
         // Classic is upstream's: no Pick up; the wheel keeps upstream's entries labelled by the click, the left click's too
         Assert.DoesNotContain(Lines(floor, HintMode.Classic), l => l.EndsWith(" Pick up"));
+        Assert.Contains("Alt+E Spin chamber", Lines(floor, HintMode.Classic));
         ContextHintsMessage floorUpstream = Upstream(floor);
-        Assert.True(Entry(floorUpstream, "Left click") && Entry(floorUpstream, "Alt-click") && Entry(floorUpstream, "Alt+right click"), string.Join(" | ", floorUpstream.Hints));
-        // the wheel: Basic and All offer Pick up and not its click's own label beside it; Classic offers upstream's Left click and no Pick up
+        Assert.True(Entry(floorUpstream, "Left click") && !Entry(floorUpstream, "Alt-click") && !Entry(floorUpstream, "Alt+right click"), string.Join(" | ", floorUpstream.Hints));
+        // the wheel: Basic and All offer Pick up and not its click's own label beside it, and the Alt click by its written name; Classic offers
+        // upstream's Left click and no Pick up
         foreach (HintMode mode in new[] { HintMode.Basic, HintMode.All })
         {
             string[] wheel = Wheel(floor, mode);
-            Assert.True(wheel.Contains("Pick up") && !wheel.Contains("Left click") && wheel.Contains("Alt-click"), $"{mode}: {string.Join(" | ", wheel)}");
+            Assert.True(wheel.Contains("Pick up") && !wheel.Contains("Left click") && wheel.Contains("Spin chamber") && !wheel.Contains("Alt-click"), $"{mode}: {string.Join(" | ", wheel)}");
         }
         string[] classicWheel = Wheel(floor, HintMode.Classic);
         Assert.True(classicWheel.Contains("Left click") && !classicWheel.Contains("Pick up"), string.Join(" | ", classicWheel));
         long spun = In(w, () => (long)Dm.num(russian.recent_spin));
         Assert.True(alice.Session.Click(On(russian), ClickButton.Left, ClickModifiers.Alt));
         w.Run(Second);
-        Assert.True(In(w, () => Dm.num(russian.recent_spin)) > spun, "the Alt click All names Use spun the chamber");
+        Assert.True(In(w, () => Dm.num(russian.recent_spin)) > spun, "the Alt click named Spin chamber spun the chamber");
 
-        // the vending machine: the empty hand's click is Use in All, nothing in Basic, and it opens the vend window
+        // the vending machine: the empty hand's click is "Browse" (DV764) on its key in every mode, and it opens the vend window
         ContextHintsMessage shop = Look(On(vendor));
         NoClickNames(shop);
-        Assert.DoesNotContain(Lines(shop, HintMode.Basic), l => l.StartsWith("LMB "));
-        Assert.Contains("LMB Use", Lines(shop, HintMode.All));
-        Assert.True(Entry(Upstream(shop), "Left click"), "Classic's wheel keeps upstream's Left click");
+        foreach (HintMode mode in new[] { HintMode.Basic, HintMode.All, HintMode.Classic })
+            Assert.Contains("LMB Browse", Lines(shop, mode));
         Assert.True(alice.Session.Click(On(vendor), ClickButton.Left, ClickModifiers.None));
         w.Run(Second);
         Assert.Contains(alice.Session.Replica.UiWindows.Values, v => v.Interface == "Vending");
 
-        // a pistol in the other hand, this one empty: on the HUD the left click is Use in All and upstream's "Left click" in Classic, and it ejects
+        // a pistol in the other hand, this one empty: on the HUD the left click is "Eject magazine" (DV764) in All and Classic, and it ejects
         var pistol = In(w, () =>
         {
             qdel(russian);
@@ -140,8 +143,8 @@ public class UnnamedClicksGameplayTests
         Assert.NotNull(In(w, () => pistol.magazine));
         ContextHintsMessage side = Look(InventoryRules.MenuTarget(In(w, () => pistol.dm_id)));
         NoClickNames(side);
-        Assert.Contains("LMB Use", Lines(side, HintMode.All));
-        Assert.Contains("LMB Left click", Lines(side, HintMode.Classic));
+        Assert.Contains("LMB Eject magazine", Lines(side, HintMode.All));
+        Assert.Contains("LMB Eject magazine", Lines(side, HintMode.Classic));
         Assert.True(alice.Session.Click(InventoryRules.MenuTarget(In(w, () => pistol.dm_id)), ClickButton.Left, ClickModifiers.None));
         w.Run(Second);
         Assert.Null(In(w, () => pistol.magazine));
