@@ -101,7 +101,7 @@ public class PuddleThrowAndFireGameplayTests
         var puddle = b.Puddle();
         Assert.NotNull(puddle);
 
-        // The owner's case: an open beaker of vodka thrown at the juice puddle. tg's throw hits the atom aimed at
+        // An open beaker of vodka thrown at the juice puddle. tg's throw hits the atom aimed at
         // (obj/hitby, whose take_damage an effect ignores, effects.dm:21), and the beaker's impact splash joins the puddle.
         b.Beaker((typeof(datum_reagent_consumable_ethanol_vodka), 10));
         using (w.World.Enter())

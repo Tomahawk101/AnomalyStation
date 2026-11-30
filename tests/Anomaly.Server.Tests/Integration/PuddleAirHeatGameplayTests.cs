@@ -259,7 +259,7 @@ public class PuddleAirHeatGameplayTests
             Assert.InRange(water, 1, 15); // 30 u at 1.5 s a unit: about 10 u left
             Assert.NotNull(tile.GetComponent(typeof(datum_component_wet_floor)));
         }
-        for (int s = 30; s < 60; s += 2) // F1: the water and the tile's vapour, every puddle tick up to 60 s
+        for (int s = 30; s < 60; s += 2) // the water and the tile's vapour, every puddle tick up to 60 s
         {
             world.Run(2 * Second);
             using (world.World.Enter())
@@ -310,7 +310,7 @@ public class PuddleAirHeatGameplayTests
     /// <summary>tg's 1.5 s a unit (other_reagents.dm:171), as the puddle dries.</summary>
     private const float FloorPuddleWaterDrying = obj_effect_decal_cleanable_mixed_spill.WaterDryingSeconds;
 
-    // F1's open-corridor case: the same 30 u splash on a MetaStation hallway tile with ordinary station air. Nothing is lost;
+    // The same 30 u splash on a MetaStation hallway tile with ordinary station air. Nothing is lost;
     // the run prints how far it dries.
     [MetaServerFact]
     public void A_water_puddle_in_an_open_hallway_loses_nothing_as_it_dries()
