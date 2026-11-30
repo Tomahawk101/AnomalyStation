@@ -248,7 +248,6 @@ public class PuddleAirHeatGameplayTests
             vapourBefore = Vapour();
         var puddle = Splash<obj_item_reagent_containers_cup_bottle_water>(world, player, tile);
         float total;
-        bool wetAt60 = true, coolAt60 = true, fullAt60 = true;
         using (world.World.Enter())
             total = Water(puddle) + FloorPuddle.UnitsPerMole * (Vapour() - vapourBefore); // the water right after the splash
         world.Run(30 * Second);
@@ -270,27 +269,15 @@ public class PuddleAirHeatGameplayTests
             float water = Water(puddle), gained = Vapour() - vapourBefore;
             _output.WriteLine($"after 60 s: puddle {(QDELETED(puddle) ? "gone" : water + " u")}; vapour gained {gained} mol; vapour on the tile and beside it: {VapourAround(tile)}");
             Assert.Equal(total, water + FloorPuddle.UnitsPerMole * gained, 0.5f); // nothing lost
-            if (water > 0) // held, not stuck: the air would condense this tick's drying straight back (DV808)
-            {
-                var air = ((turf_open)tile).air;
-                wetAt60 = tile.GetComponent(typeof(datum_component_wet_floor)) != null;
-                coolAt60 = air.temperature <= Defines.WATER_VAPOR_CONDENSATION_POINT;
-                fullAt60 = Dm.num(air.moles[typeof(datum_gas_water_vapor)]) + Math.Min(water, 2 / FloorPuddleWaterDrying) / FloorPuddle.UnitsPerMole >= Defines.MOLES_GAS_VISIBLE;
-                _output.WriteLine($"held at 60 s? floor wet {wetAt60}, air at or below 303.15 K {coolAt60}, the tile's vapour and one tick's drying reach 0.25 mol {fullAt60}");
-            }
         }
         world.Run(60 * Second);
         using (world.World.Enter())
         {
-            // What was left at 60 s was held, not stuck: rule 3 holds it only while the tile's own vapour is high, and tg's air
-            // moves a small difference on only now and then, so it dries in steps and is gone within the next minute.
+            // Water left at 60 s is not stuck: drying waits while the tile's air would condense it straight back (DV808), and
+            // tg's air moves small differences on only now and then, so it dries in steps and is gone within the next minute.
             _output.WriteLine($"after 120 s: {Water(puddle)} u of water left");
             Assert.Equal(0, Water(puddle), 2);
         }
-        world.Run(180 * Second);
-        using (world.World.Enter())
-            _output.WriteLine($"after 300 s: {Water(puddle)} u of water left; vapour on the tile and beside it: {VapourAround(tile)}");
-
 
         // Where the air can take it, it still dries (warm air is the deterministic stand-in for an opened door).
         using (world.World.Enter())
@@ -307,11 +294,8 @@ public class PuddleAirHeatGameplayTests
         static float Vapour() => VapourIn(145, 151, 103, 109);
     }
 
-    /// <summary>tg's 1.5 s a unit (other_reagents.dm:171), as the puddle dries.</summary>
-    private const float FloorPuddleWaterDrying = obj_effect_decal_cleanable_mixed_spill.WaterDryingSeconds;
-
-    // The same 30 u splash on a MetaStation hallway tile with ordinary station air. Nothing is lost;
-    // the run prints how far it dries.
+    // The same 30 u splash on a MetaStation hallway tile with ordinary station air: nothing is lost, and it is dry within two
+    // minutes.
     [MetaServerFact]
     public void A_water_puddle_in_an_open_hallway_loses_nothing_as_it_dries()
     {
@@ -341,17 +325,20 @@ public class PuddleAirHeatGameplayTests
             puddle = Assert.IsType<obj_effect_decal_cleanable_mixed_spill>(FloorPuddle.On(tile));
             total = Water(puddle) + FloorPuddle.UnitsPerMole * (Vapour() - vapourBefore);
         }
-        foreach (int at in new[] { 30, 60, 120, 300 })
+        int elapsed = 1; // the second run after the splash
+        foreach (int at in new[] { 30, 60, 120 })
         {
-            world.Run((at == 30 ? 29 : at - (at == 60 ? 30 : at == 120 ? 60 : 120)) * Second);
+            world.Run((at - elapsed) * Second);
+            elapsed = at;
             using (world.World.Enter())
             {
                 float water = Water(puddle), gained = Vapour() - vapourBefore;
                 _output.WriteLine($"hallway after {at} s: {water} u of water left; vapour gained {gained} mol; air {((turf_open)tile).air.temperature:0.#} K; vapour on the tile and beside it: {VapourAround(tile)}");
-                if (at == 60)
-                    Assert.Equal(total, water + FloorPuddle.UnitsPerMole * gained, 0.5f);
+                Assert.Equal(total, water + FloorPuddle.UnitsPerMole * gained, 0.5f); // nothing lost
             }
         }
+        using (world.World.Enter())
+            Assert.Equal(0, Water(puddle), 2);
 
         static float Vapour() => VapourIn(55, 75, 124, 144);
     }
