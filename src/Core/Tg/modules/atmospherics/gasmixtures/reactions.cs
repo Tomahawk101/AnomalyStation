@@ -132,6 +132,10 @@ public partial class datum_gas_reaction_standard_water_vapor : datum_gas_reactio
         turf_open location = holder as turf_open;
         float consumed = 0;
         float sw = air.temperature;
+        // DEVIATION(DV808): a full floor puddle takes no vapor (below), so the tile is not frozen, wetted or washed either: as
+        // in tg, each of those costs the vapor it condenses.
+        if (!FloorPuddle.HasRoom(location))
+            return dot;
         if (sw <= WATER_VAPOR_DEPOSITION_POINT) // -INFINITY to WATER_VAPOR_DEPOSITION_POINT
         {
             if (location != null && Dm.truthy(await location.freeze_turf()))

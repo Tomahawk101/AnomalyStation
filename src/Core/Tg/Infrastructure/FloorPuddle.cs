@@ -44,15 +44,19 @@ public static class FloorPuddle
     {
         if (tile is not turf_open_floor floor || isgroundlessturf(floor))
             return moles;
-        var puddle = On(floor);
-        float room = puddle?.reagents is datum_reagents pool ? pool.maximum_volume - pool.total_volume : Capacity;
-        float units = min(room, moles * UnitsPerMole);
+        float units = min(Room(floor), moles * UnitsPerMole);
         if (units <= 0)
             return 0;
-        puddle ??= Dm.@new<obj_effect_decal_cleanable_mixed_spill>(floor);
+        var puddle = On(floor) ?? Dm.@new<obj_effect_decal_cleanable_mixed_spill>(floor);
         await ((datum_reagents)puddle.reagents).add_reagent(typeof(datum_reagent_water), units, reagtemp: temperature);
         return units / UnitsPerMole;
     }
+
+    /// <summary>DV808: whether vapor can condense on <paramref name="tile"/>: anywhere but a solid floor whose puddle is full.</summary>
+    public static bool HasRoom(turf tile) => tile is not turf_open_floor floor || isgroundlessturf(floor) || Room(floor) > 0;
+
+    /// <summary>The units the floor puddle on <paramref name="floor"/> can still take; a whole puddle's where there is none.</summary>
+    private static float Room(turf floor) => On(floor)?.reagents is datum_reagents pool ? pool.maximum_volume - pool.total_volume : Capacity;
 
     /// <summary>DV808: marks the floor puddle on <paramref name="tile"/>, if any, so that the wash condensing vapor performs there spares it; <see cref="EndSparing"/> clears it.</summary>
     public static obj_effect_decal_cleanable_mixed_spill SpareFromWash(turf tile)

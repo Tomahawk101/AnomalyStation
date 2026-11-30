@@ -155,6 +155,34 @@ public class PuddleCondensationTests
         r.AssertNoRuntimes();
     }
 
+    // In tg each wash or freeze costs the vapor it condenses; vapor a full puddle cannot take must not buy them over and over.
+    [Theory]
+    [InlineData(293.15f)]
+    [InlineData(150f)]
+    public void A3b_a_full_puddle_under_vapor_is_not_washed_wetted_or_frozen_pass_after_pass(float temperature)
+    {
+        var r = Room();
+        r.In(() =>
+        {
+            var t = Floor();
+            t.air.temperature = temperature;
+            t.air.temperature_archived = temperature;
+            var p = Puddle(t, typeof(datum_reagent_consumable_orangejuice), 100);
+            AddVapor(t, 1);
+            float before = Vapor(t);
+            var dirt = Dm.@new<obj_effect_decal_cleanable_dirt>(t); // one decal: a second would merge into it (cleanable.dm:106)
+            for (int pass = 1; pass <= 5; pass++)
+            {
+                Pass(t);
+                Assert.False(QDELETED(dirt), $"pass {pass} washed the tile");
+                Assert.Null(t.GetComponent(typeof(datum_component_wet_floor)));
+                Assert.Equal(before, Vapor(t), 4);
+                Assert.Equal(100, Holder(p).total_volume, 2);
+            }
+        });
+        r.AssertNoRuntimes();
+    }
+
     [Fact]
     public void A4_condensing_on_a_juice_puddle_adds_water_and_keeps_the_puddle()
     {
