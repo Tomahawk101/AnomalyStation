@@ -273,8 +273,7 @@ public class PuddleAirHeatGameplayTests
         world.Run(60 * Second);
         using (world.World.Enter())
         {
-            // Water left at 60 s is not stuck: drying waits while the tile's air would condense it straight back (DV808), and
-            // tg's air moves small differences on only now and then, so it dries in steps and is gone within the next minute.
+            // Whatever water was left at 60 s was not stuck: it is gone within the next minute.
             _output.WriteLine($"after 120 s: {Water(puddle)} u of water left");
             Assert.Equal(0, Water(puddle), 2);
         }
