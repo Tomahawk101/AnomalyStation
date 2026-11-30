@@ -61,6 +61,35 @@ public class PuddleThrowAndFireGameplayTests
     }
 
     [Fact]
+    public void A_beaker_thrown_at_a_person_leaves_on_the_floor_only_what_did_not_soak_into_them()
+    {
+        var b = FloorPuddleGameplayTests.Bench.Start(965, pen: false);
+        using var w = b.World;
+        var beaker = b.Beaker((typeof(datum_reagent_medicine_naloxone), 30));
+        mob_living_carbon_human_dummy person;
+        using (w.World.Enter())
+        {
+            // tg's dummy has no Life, so what it soaks up is not metabolized while the test counts.
+            person = Dm.@new<mob_living_carbon_human_dummy>(locate(12, 10, 1)); // on the bench's solid floor
+            b.Me.set_combat_mode(Dm.FALSE);
+        }
+        w.Run(Second);
+        b.Player.Session.Keybinding(KeybindingCode.ToggleThrowMode);
+        w.Run(5);
+        Assert.True(b.Player.Session.Click(new ClickTarget(TargetKind.Entity, person.dm_id, 0, 0, 0, 16, 16), ClickButton.Left, ClickModifiers.None));
+        w.Run(3 * Second);
+        using (w.World.Enter())
+        {
+            float inPerson = Dm.num(Holder(person).get_reagent_amount(typeof(datum_reagent_medicine_naloxone)));
+            _output.WriteLine($"beaker holding {Holder(beaker).total_volume} u; in the person {inPerson} u; puddles {AllPuddles(b)} u");
+            Assert.Equal(0, Holder(beaker).total_volume);
+            Assert.True(inPerson > 0, "naloxone soaked through the bare skin");
+            Assert.Equal(30, inPerson + AllPuddles(b), 1);
+        }
+        Assert.Equal(0, w.World.RuntimeErrorCount);
+    }
+
+    [Fact]
     public void A_beaker_thrown_at_a_puddle_joins_it_and_hitting_the_puddle_is_no_unported_notice()
     {
         var b = FloorPuddleGameplayTests.Bench.Start(963, pen: false);

@@ -97,6 +97,18 @@ public static class FloorPuddle
     public static atom SpillFloor(atom container, atom target)
         => target is turf_open floor ? floor : get_turf(ismob(target) ? target : container);
 
+    /// <summary>Each reagent's amount in <paramref name="mob"/>'s holder, to tell what a splash soaks into it (<see cref="Gained"/>).</summary>
+    public static Dictionary<Type, float> Amounts(atom mob)
+        => Dm.each_cast<datum_reagent>(((datum_reagents)mob.reagents).reagent_list).ToDictionary(r => r.type, r => r.volume ?? 0);
+
+    /// <summary>
+    /// What <paramref name="mob"/>'s holder gained of each reagent since <paramref name="before"/>: tg's touch exposure adds
+    /// a skin-penetrating reagent to the mob (reagents.dm:137-140), so a thrown spill keeps on the floor only the rest.
+    /// </summary>
+    public static Dictionary<Type, float> Gained(atom mob, Dictionary<Type, float> before)
+        => Amounts(mob).Select(now => (now.Key, gain: now.Value - before.GetValueOrDefault(now.Key)))
+            .Where(g => g.gain > 0).ToDictionary(g => g.Key, g => g.gain);
+
     /// <summary>A cup's gulp (_cup.dm:19), the amount one drink from a floor puddle takes.</summary>
     public const float Gulp = 5;
 
@@ -148,10 +160,12 @@ public static class FloorPuddle
     /// reachable tile has room for goes back into <paramref name="source"/>. Returns false when the target is not a solid
     /// floor, so the caller clears the container as in tg.
     /// </summary>
-    public static async DmTask<bool> KeepOnFloor(atom target, datum_reagents source, mob user = null)
+    public static async DmTask<bool> KeepOnFloor(atom target, datum_reagents source, mob user = null, Dictionary<Type, float> absorbed = null)
     {
         if (target is not turf_open_floor floor || isgroundlessturf(floor))
             return false;
+        foreach (var (type, amount) in absorbed ?? [])
+            await source.remove_reagent(type, amount);
         foreach (var spent in Dm.each_cast<datum_reagent>(source.reagent_list).Where(r => !Admits(r, floor)).ToArray())
             await source.remove_reagent(spent.type, spent.volume);
         if (source.total_volume <= 0)

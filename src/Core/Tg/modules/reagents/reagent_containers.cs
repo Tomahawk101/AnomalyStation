@@ -281,6 +281,7 @@ public partial class obj_item_reagent_containers : obj_item
         datum_reagents holder = (datum_reagents)reagents;
         if (holder == null || !Dm.truthy(holder.total_volume) || (!Dm.truthy(is_open_container()) && !Dm.truthy(allow_closed_splash)) || Dm.truthy(Dm.bitand(holder.flags, NO_SPLASH)))
             return;
+        Dictionary<Type, float> absorbed = null; // DEVIATION(DV798): what the splashed mob soaks up, which the floor does not also keep
 
         if (ismob(target) && target.reagents != null)
         {
@@ -294,7 +295,9 @@ public partial class obj_item_reagent_containers : obj_item
                             span_userdanger(I18n.T("[] is splashed with something!", M)));
             if (splasher != null)
                 log_combat(splasher, M, "splashed", this, Dm.text("containing [] []", holder.get_reagent_log_string(), Dm.truthy(was_thrown) ? "(thrown)" : ""));
+            var before = FloorPuddle.Amounts(target); // DEVIATION(DV798)
             await holder.expose(target, TOUCH, splash_multiplier);
+            absorbed = FloorPuddle.Gained(target, before); // DEVIATION(DV798)
             if (turf_splash_multiplier > 0)
                 await holder.expose(target_turf, TOUCH, turf_splash_multiplier); // 1 - splash_multiplier because it's what didn't hit the target
         }
@@ -326,7 +329,7 @@ public partial class obj_item_reagent_containers : obj_item
 
         // DEVIATION(DV798): a thrown or smashed container's spill stays on the floor where it lands; anywhere else the clear
         // runs as in tg.
-        if (!await FloorPuddle.KeepOnFloor(FloorPuddle.SpillFloor(this, target), holder, splasher))
+        if (!await FloorPuddle.KeepOnFloor(FloorPuddle.SpillFloor(this, target), holder, splasher, absorbed))
             await holder.clear_reagents();
     }
 
