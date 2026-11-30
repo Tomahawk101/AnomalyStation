@@ -87,7 +87,10 @@ public partial class datum_reagent : datum
         {
             float amount = round(Dm.num(reac_volume) * clamp((1 - Dm.num(touch_protection)), 0, 1), 0.1f);
             if (amount >= 0.5f)
-                await ((datum_reagents)exposed_mob.reagents).add_reagent(type, amount, data as DmList, holder.chem_temp, purity);
+            {
+                object added = await ((datum_reagents)exposed_mob.reagents).add_reagent(type, amount, data as DmList, holder.chem_temp, purity);
+                FloorPuddle.NoteSoaked(holder, type, added); // DEVIATION(DV798): a thrown spill leaves out what soaked into the mob
+            }
         }
     }
 

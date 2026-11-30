@@ -27,6 +27,15 @@ public partial class datum_reagent
     public virtual bool dm_spent_on_turf(turf floor) => false;
 }
 
+public partial class datum_reagents
+{
+    /// <summary>
+    /// While a thrown spill exposes the mob it hit, the units of each reagent tg's touch exposure put into the mob
+    /// (<see cref="FloorPuddle.NoteSoaked"/>); null at any other time (DV798).
+    /// </summary>
+    public Dictionary<Type, float> dm_soaked;
+}
+
 public static class FloorPuddle
 {
     /// <summary>The puddle's size, as a mop bucket's (janitor.dm:15).</summary>
@@ -101,17 +110,17 @@ public static class FloorPuddle
     public static atom SpillFloor(atom container, atom target)
         => target is turf_open floor ? floor : get_turf(ismob(target) ? target : container);
 
-    /// <summary>Each reagent's amount in <paramref name="mob"/>'s holder, to tell what a splash soaks into it (<see cref="Gained"/>).</summary>
-    public static Dictionary<Type, float> Amounts(atom mob)
-        => Dm.each_cast<datum_reagent>(((datum_reagents)mob.reagents).reagent_list).ToDictionary(r => r.type, r => r.volume ?? 0);
-
     /// <summary>
-    /// What <paramref name="mob"/>'s holder gained of each reagent since <paramref name="before"/>: tg's touch exposure adds
-    /// a skin-penetrating reagent to the mob (reagents.dm:137-140), so a thrown spill keeps on the floor only the rest.
+    /// Adds to <paramref name="source"/>'s <see cref="datum_reagents.dm_soaked"/>, when a thrown spill is noting it, the
+    /// <paramref name="added"/> units of <paramref name="type"/> that tg's touch exposure put into a mob (reagents.dm:137-140):
+    /// what the mob's add_reagent returns, which counts the source's units even when tg turns a low-purity reagent into its
+    /// inverse inside the mob, so a thrown spill keeps on the floor only the rest.
     /// </summary>
-    public static Dictionary<Type, float> Gained(atom mob, Dictionary<Type, float> before)
-        => Amounts(mob).Select(now => (now.Key, gain: now.Value - before.GetValueOrDefault(now.Key)))
-            .Where(g => g.gain > 0).ToDictionary(g => g.Key, g => g.gain);
+    public static void NoteSoaked(datum_reagents source, Type type, object added)
+    {
+        if (source.dm_soaked is { } soaked && Dm.num(added) > 0)
+            soaked[type] = soaked.GetValueOrDefault(type) + Dm.num(added);
+    }
 
     /// <summary>A cup's gulp (_cup.dm:19), the amount one drink from a floor puddle takes.</summary>
     public const float Gulp = 5;
@@ -159,7 +168,7 @@ public static class FloorPuddle
     /// <summary>
     /// After tg's exposure of <paramref name="target"/>, keeps what tg's tile effect has not spent of <paramref name="source"/>
     /// on that solid floor. The reagents tg's effect spent are removed, as the caller's clear_reagents would remove them, and so
-    /// is <paramref name="absorbed"/>: what a person the spill hit soaked up of each reagent (<see cref="Gained"/>). The
+    /// is <paramref name="absorbed"/>: what a person the spill hit soaked up of each reagent (<see cref="NoteSoaked"/>). The
     /// rest joins the tile's puddle first, so that it mixes and reacts there as one liquid. Whatever is then over the puddle's
     /// 100 units leaves as a proportional share of the mixture and spreads outward (see <see cref="Spread"/>). What no
     /// reachable tile has room for goes back into <paramref name="source"/>. Returns false when the target is not a solid

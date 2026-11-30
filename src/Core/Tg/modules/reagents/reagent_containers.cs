@@ -295,9 +295,16 @@ public partial class obj_item_reagent_containers : obj_item
                             span_userdanger(I18n.T("[] is splashed with something!", M)));
             if (splasher != null)
                 log_combat(splasher, M, "splashed", this, Dm.text("containing [] []", holder.get_reagent_log_string(), Dm.truthy(was_thrown) ? "(thrown)" : ""));
-            var before = FloorPuddle.Amounts(target); // DEVIATION(DV798)
-            await holder.expose(target, TOUCH, splash_multiplier);
-            absorbed = FloorPuddle.Gained(target, before); // DEVIATION(DV798)
+            holder.dm_soaked = []; // DEVIATION(DV798): expose_mob notes there what soaks into the mob (FloorPuddle.NoteSoaked)
+            try
+            {
+                await holder.expose(target, TOUCH, splash_multiplier);
+            }
+            finally
+            {
+                absorbed = holder.dm_soaked; // DEVIATION(DV798)
+                holder.dm_soaked = null;
+            }
             if (turf_splash_multiplier > 0)
                 await holder.expose(target_turf, TOUCH, turf_splash_multiplier); // 1 - splash_multiplier because it's what didn't hit the target
         }
