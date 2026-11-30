@@ -158,7 +158,8 @@ public static class FloorPuddle
 
     /// <summary>
     /// After tg's exposure of <paramref name="target"/>, keeps what tg's tile effect has not spent of <paramref name="source"/>
-    /// on that solid floor. The reagents tg's effect spent are removed, as the caller's clear_reagents would remove them. The
+    /// on that solid floor. The reagents tg's effect spent are removed, as the caller's clear_reagents would remove them, and so
+    /// is <paramref name="absorbed"/>: what a person the spill hit soaked up of each reagent (<see cref="Gained"/>). The
     /// rest joins the tile's puddle first, so that it mixes and reacts there as one liquid. Whatever is then over the puddle's
     /// 100 units leaves as a proportional share of the mixture and spreads outward (see <see cref="Spread"/>). What no
     /// reachable tile has room for goes back into <paramref name="source"/>. Returns false when the target is not a solid
