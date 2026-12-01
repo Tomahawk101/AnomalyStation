@@ -190,6 +190,37 @@ public class DevCommandTests
         Assert.False(DevCommandLine.TryParse("reboot now please", out _, out _));
     }
 
+    // DV848 K5: the private build's area cleaner
+    [Theory]
+    [InlineData("clean", null, null, null, null, 3)]
+    [InlineData("clean 4", null, null, null, null, 4)]
+    [InlineData("clean 255", null, null, null, null, 255)]
+    [InlineData("clean 0", null, null, null, null, 0)]
+    [InlineData("clean 10 10 1", null, 10, 10, 1, 3)]
+    [InlineData("clean 10 10 1 2", null, 10, 10, 1, 2)]
+    [InlineData("clean all", "all", null, null, null, 3)]
+    [InlineData("CLEAN All 2", "all", null, null, 2, 3)]
+    [InlineData("clean stop", "stop", null, null, null, 3)]
+    public void TheCleanVerbParses(string line, string mode, int? x, int? y, int? z, int radius)
+    {
+        Assert.True(DevCommandLine.TryParse(line, out DevCommand c, out string error), error);
+        Assert.Equal((DevVerb.Clean, mode, x, y, z, radius), (c.Verb, c.Mode, c.X, c.Y, c.Z, c.Radius));
+    }
+
+    [Theory]
+    [InlineData("clean 256")]
+    [InlineData("clean -1")]
+    [InlineData("clean 10 10")]
+    [InlineData("clean all x")]
+    [InlineData("clean stop 2")]
+    [InlineData("clean 10 10 1 2 3")]
+    public void TheCleanVerbRefusesWithItsUsage(string line)
+    {
+        Assert.False(DevCommandLine.TryParse(line, out _, out string error));
+        Assert.Equal("usage: clean [RADIUS] | clean X Y Z [RADIUS] | clean all [Z] | clean stop", error);
+        Assert.Contains("clean [RADIUS] | clean X Y Z [RADIUS]", DevCommandLine.Help);
+    }
+
     [Fact]
     public void TheOtherVerbsParseTheirArguments()
     {

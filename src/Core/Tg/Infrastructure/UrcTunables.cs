@@ -87,6 +87,7 @@ public static class UrcTunables
     public static readonly Entry OutsideVacuumKpa = Add("outside.vacuum_kpa", 10, 0, 101.325f, "kPa", "a floor's air at or below this counts as exposed to space");
     public static readonly Entry OutsidePlanetHalfLife = Add("outside.planet_half_life", 3600, 0, 86400, "s", "half-life of gas-capable reagents on an outdoor floor with air, which evaporate into it, slower than vacuum's fade; 0 = off");
     public static readonly Entry OutsideFadeTickSeconds = Add("outside.fade_tick_seconds", 10, 1, 60, "s", "how often fading is applied");
+    public static readonly Entry DevCleanTilesPerTick = Add("dev.clean_tiles_per_tick", 200, 10, 5000, "tiles", "tiles the dev command clean washes each tick (DV848)");
 
     /// <summary>The entry named <paramref name="name"/>, or null.</summary>
     public static Entry Find(string name) => Entries.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));

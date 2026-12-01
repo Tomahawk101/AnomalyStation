@@ -164,6 +164,17 @@ public sealed partial class ServerHost
                 return string.Create(CultureInfo.InvariantCulture, $"capsule speed scale is now {dev.Number:0.###}");
             case DevVerb.ProjectileSpeed:
                 return DevCommands.ProjectileSpeed(dev.Number);
+            case DevVerb.Clean:
+            {
+                if (dev.Mode == "stop")
+                    return DevCommands.CleanStop();
+                turf here = requester != null ? get_turf(requester) as turf : null;
+                if (dev.Mode == "all")
+                    return (dev.Z ?? (here != null ? (int)here.z : null)) is int level ? DevCommands.CleanAll(level, requester) : "clean needs X Y Z (or all Z) from the console";
+                if (dev.X.HasValue)
+                    return locate(dev.X.Value, dev.Y.Value, dev.Z ?? 1) is turf spot ? DevCommands.Clean(spot, dev.Radius, requester) : "clean: invalid coordinates";
+                return here != null ? DevCommands.Clean(here, dev.Radius, requester) : "clean needs X Y Z (or all Z) from the console";
+            }
             case DevVerb.Urc:
                 return DevCommands.Urc(dev.Mode.Split(' ', StringSplitOptions.RemoveEmptyEntries));
             case DevVerb.Footstride:

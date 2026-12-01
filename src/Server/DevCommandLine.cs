@@ -282,6 +282,10 @@ public enum DevVerb : byte
 
     /// <summary>DV817: <c>urc ...</c>, the private build's URC values and boiling points (<see cref="DevCommands.Urc"/>).</summary>
     Urc,
+
+    /// <summary>DV848: <c>clean [RADIUS] | clean X Y Z [RADIUS] | clean all [Z] | clean stop</c>, the private build's area cleaner
+    /// for testing (<see cref="DevCommands.Clean"/>).</summary>
+    Clean,
 }
 
 /// <summary>A parsed dev command; the fields a verb does not use are default.</summary>
@@ -358,6 +362,9 @@ public static class DevCommandLine
     /// <summary>The hottest <c>air temp</c>.</summary>
     public const float MaxAirTemperature = 100000f;
 
+    /// <summary>DV848: the widest <c>clean</c> radius (MetaStation is 255 tiles a side) and the one used without a radius.</summary>
+    public const int MaxCleanRadius = 255, DefaultCleanRadius = 3;
+
     /// <summary>The widest <c>air</c> radius (the gas overlay's own).</summary>
     public const int MaxAirRadius = Limits.DevGasProbeRadius;
 
@@ -391,6 +398,7 @@ public static class DevCommandLine
         + "  spawn TYPE [X Y [Z [N [DIR]]]]           tg's spawn panel: N (1 to 100) of an /obj, /mob or /turf type at X Y Z (else at your feet), facing DIR (0: the type's own)\n"
         + "  speedscale F                             the capsule speed scale (above 0, at most " + ServerConfig.MaxMoveSpeedScale.ToString(CultureInfo.InvariantCulture) + ")\n"
         + "  urc [NAME [VALUE]] | urc reset [NAME|boil] the private build's URC values; urc boil [REAGENT_PATH KELVIN|ANY]: its boiling points; urc preset NAME\n"
+        + "  clean [RADIUS] | clean X Y Z [RADIUS]    wash puddles, piles, pools and decals within RADIUS (0 to 255, default 3); clean all [Z]: a whole level; clean stop\n"
         + "  footstride run|walk TILES                the tiles walked per footstep stride, a step every two (above 0, at most 4)\n"
         + "  movefeel ACCEL DECEL BACK STRAFE         ticks to full speed and to a stop (0 to 40), the speed lost going back and sideways (0 to 0.9); 0 0 0 0 is tg's\n"
         + "  minimapmobs on|off                       the living mobs of your level on your minimap (players green, the rest red)\n"
@@ -1024,6 +1032,33 @@ public static class DevCommandLine
                 command = new DevCommand(verb, Mix: arg, Number: number, X: x, Y: y, Z: z, Mode: op, Radius: radius);
                 return true;
             }
+            case DevVerb.Clean:
+            {
+                usage = "usage: clean [RADIUS] | clean X Y Z [RADIUS] | clean all [Z] | clean stop";
+                string mode = w.Length > 1 && w[1].ToLowerInvariant() is "all" or "stop" ? w[1].ToLowerInvariant() : null;
+                int? x = null, y = null, z = null;
+                int radius = DefaultCleanRadius;
+                switch (w.Length, mode)
+                {
+                    case (1, null):
+                    case (2, "all" or "stop"):
+                        break;
+                    case (2, null):
+                        if (!TryCleanRadius(w[1], out radius)) return Fail(usage, out error);
+                        break;
+                    case (3, "all"):
+                        if (!int.TryParse(w[2], NumberStyles.None, CultureInfo.InvariantCulture, out int level) || level < 1 || level > Limits.MaxMapLevels) return Fail(usage, out error);
+                        z = level;
+                        break;
+                    case (4 or 5, null):
+                        if (!TryCoordinates(w, 1, out x, out y, out z, out _) || w.Length == 5 && !TryCleanRadius(w[4], out radius)) return Fail(usage, out error);
+                        break;
+                    default:
+                        return Fail(usage, out error);
+                }
+                command = new DevCommand(verb, X: x, Y: y, Z: z, Mode: mode, Radius: radius);
+                return true;
+            }
             case DevVerb.Urc:
                 if (w.Length > 4) return Fail(DevCommands.UrcUsage, out error);
                 command = new DevCommand(verb, Mode: string.Join(' ', w[1..]));
@@ -1238,6 +1273,7 @@ public static class DevCommandLine
             case "spawn": verb = DevVerb.Spawn; return true;
             case "speedscale": verb = DevVerb.SpeedScale; return true;
             case "urc": verb = DevVerb.Urc; return true;
+            case "clean": verb = DevVerb.Clean; return true;
             case "speed": verb = DevVerb.Speed; return true;
             case "projspeed": verb = DevVerb.ProjectileSpeed; return true;
             case "footstride": verb = DevVerb.Footstride; return true;
@@ -1360,6 +1396,9 @@ public static class DevCommandLine
         }
         return true;
     }
+
+    private static bool TryCleanRadius(string word, out int radius)
+        => int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out radius) && radius <= MaxCleanRadius;
 
     private static bool TryCoordinates(string[] w, int first, out int? x, out int? y, out int? z, out string error)
     {

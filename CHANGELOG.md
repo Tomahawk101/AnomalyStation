@@ -54,6 +54,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - Spilled acid stays in its puddle and feeds the floor's acid coat, which no longer fades by itself; mopping or scooping it up clears it.
 - Spills on a breached floor or outdoors fade away over time (half every 10 minutes), except while it rains.
 - Cleaner grenades leave no cleaner puddles: a trace of space cleaner under 1u is used up in the cleaning.
+- Dev command clean [RADIUS|all] washes puddles, piles, pools and decals from an area or a whole level, in batches (testing tool).
 
 ### Changed
 

@@ -537,6 +537,134 @@ public static class DevCommands
     /// <summary>The <c>urc</c> syntax.</summary>
     public const string UrcUsage = "usage: urc [NAME [VALUE]] | urc reset [NAME|boil] | urc boil [REAGENT_PATH KELVIN|ANY] | urc preset NAME";
 
+    // DEVIATION(DV848): clean, the private build's area cleaner for testing
+    /// <summary>
+    /// DV848: <c>clean [RADIUS]</c> and <c>clean X Y Z [RADIUS]</c>: every tile within <paramref name="radius"/> of
+    /// <paramref name="centre"/> (a square, tg's <c>RANGE_TURFS</c>, clipped to the map). See <see cref="CleanTiles"/>.
+    /// </summary>
+    public static string Clean(turf centre, int radius, mob requester = null)
+    {
+        int cx = (int)Dm.num(centre.x), cy = (int)Dm.num(centre.y);
+        return CleanTiles(Math.Max(1, cx - radius), Math.Max(1, cy - radius), Math.Min((int)Dm.num(Dm.world.maxx), cx + radius),
+            Math.Min((int)Dm.num(Dm.world.maxy), cy + radius), (int)Dm.num(centre.z), requester);
+    }
+
+    /// <summary>DV848: <c>clean all [Z]</c>: every tile of level <paramref name="z"/>.</summary>
+    public static string CleanAll(int z, mob requester = null)
+        => CleanTiles(1, 1, (int)Dm.num(Dm.world.maxx), (int)Dm.num(Dm.world.maxy), z, requester);
+
+    /// <summary>DV848: <c>clean stop</c> ends the running clean (its current batch is done, as batches run whole within a tick).</summary>
+    public static string CleanStop()
+    {
+        var state = CleanState.Of(World.Current);
+        if (state.Running is not { } run)
+            return "no clean is running";
+        run.Stopped = true;
+        state.Running = null;
+        return "clean stopped: " + run.Summary();
+    }
+
+    /// <summary>
+    /// Starts the batched clean of the tiles x0..x1 by y0..y1 on level z, row by row (x, then y), and returns the first reply.
+    /// Each tile gets tg's mop wash (<c>turf.wash(CLEAN_SCRUB)</c>, acid coats included), then any URC puddle, powder pile or
+    /// fuel pool still on it is deleted. <see cref="UrcTunables.DevCleanTilesPerTick"/> tiles a tick, through the scheduler
+    /// (a detached run that yields with tg's <c>stoplag</c>), one clean per world. Later replies go to the requester's chat,
+    /// or to the world log from the console.
+    /// </summary>
+    private static string CleanTiles(int x0, int y0, int x1, int y1, int z, mob requester)
+    {
+        var state = CleanState.Of(World.Current);
+        if (state.Running is { } running)
+            return Inv($"a clean is running: {running.Done} of {running.Total} tiles; clean stop ends it");
+        int width = Math.Max(0, x1 - x0 + 1), total = width * Math.Max(0, y1 - y0 + 1);
+        int batch = (int)UrcTunables.DevCleanTilesPerTick.Value;
+        var run = new CleanRun(x0, y0, z, width, total, requester);
+        state.Running = run;
+        Waiting.Detach(CleanBatches(state, run));
+        float seconds = MathF.Ceiling(total / (float)batch) * Dm.num(Dm.world.tick_lag) / 10;
+        return Inv($"cleaning {total} tiles in about {seconds:0.#} s ({batch} a tick)");
+    }
+
+    private static async DmTask CleanBatches(CleanState state, CleanRun run)
+    {
+        float nextProgress = Dm.num(Dm.world.time) + 5 * SECONDS;
+        // the first batch waits a tick too, so the start reply always comes before any later line
+        while (run.Done < run.Total)
+        {
+            await stoplag();
+            if (run.Stopped)
+                return;
+            int end = Math.Min(run.Total, run.Done + (int)UrcTunables.DevCleanTilesPerTick.Value);
+            for (; run.Done < end; run.Done++)
+            {
+                // looked up afresh: a tile changed meanwhile is cleaned as it is now
+                if (locate(run.X0 + run.Done % run.Width, run.Y0 + run.Done / run.Width, run.Z) is turf tile)
+                    await run.Clean(tile);
+            }
+            if (run.Total > 5000 && run.Done < run.Total && Dm.num(Dm.world.time) >= nextProgress)
+            {
+                run.Tell(Inv($"cleaned {run.Done} of {run.Total} tiles"));
+                nextProgress += 5 * SECONDS;
+            }
+        }
+        if (state.Running == run)
+            state.Running = null;
+        run.Tell(Inv($"cleaned {run.Summary()}"));
+    }
+
+    /// <summary>The running clean of one world (<see cref="Clean"/>).</summary>
+    private sealed class CleanState
+    {
+        internal CleanRun Running;
+
+        internal static CleanState Of(World world) => world.GetExtension(static _ => new CleanState());
+    }
+
+    private sealed class CleanRun(int x0, int y0, int z, int width, int total, mob requester)
+    {
+        internal readonly int X0 = x0, Y0 = y0, Z = z, Width = width, Total = total;
+        internal int Done;
+        internal bool Stopped;
+        private int _puddles, _piles, _pools, _decals, _splatters, _coats;
+        private float _puddleUnits, _pileUnits, _poolUnits;
+
+        /// <summary>Counts what <paramref name="tile"/> holds, washes it, deletes what the wash spared, and counts what went.</summary>
+        internal async DmTask Clean(turf tile)
+        {
+            var mess = Dm.each<obj_effect_decal_cleanable>(tile.contents).ToArray();
+            var units = mess.Select(c => c.reagents is datum_reagents r ? r.total_volume : 0).ToArray();
+            object coat = tile.GetComponent(typeof(datum_component_acid));
+            await tile.wash(CLEAN_SCRUB);
+            foreach (var spared in mess.Where(c => !QDELETED(c) && c is obj_effect_decal_cleanable_mixed_spill or obj_effect_decal_cleanable_powder_pile or obj_effect_decal_cleanable_fuel_pool))
+                qdel(spared);
+            if (coat != null && QDELETED(coat))
+                _coats++;
+            for (int i = 0; i < mess.Length; i++)
+            {
+                if (!QDELETED(mess[i]))
+                    continue;
+                switch (mess[i])
+                {
+                    case obj_effect_decal_cleanable_mixed_spill: _puddles++; _puddleUnits += units[i]; break;
+                    case obj_effect_decal_cleanable_powder_pile: _piles++; _pileUnits += units[i]; break;
+                    case obj_effect_decal_cleanable_fuel_pool: _pools++; _poolUnits += units[i]; break;
+                    case obj_effect_decal_cleanable_blood: _splatters++; break;
+                    default: _decals++; break;
+                }
+            }
+        }
+
+        internal string Summary() => Inv($"{Done} tiles: {_puddles} puddles ({_puddleUnits:0.##} u), {_piles} piles ({_pileUnits:0.##} u), {_pools} fuel pools ({_poolUnits:0.##} u), {_decals} decals, {_splatters} splatters, {_coats} acid coats");
+
+        internal void Tell(string line)
+        {
+            if (requester == null)
+                Dm.output_to(Dm.world.log, line);
+            else if (!QDELETED(requester))
+                to_chat(requester, line);
+        }
+    }
+
     /// <summary><c>speed WHO F</c>: one capsule's speed times F over the world's scale (<see cref="LocomotionSeam.SetOwnSpeed"/>).</summary>
     public static string Speed(mob_living target, float multiplier)
         => LocomotionSeam.SetOwnSpeed(target, multiplier)
