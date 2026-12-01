@@ -440,6 +440,9 @@ public partial class obj_structure_stairs : obj_structure
         {
             if (Dm.eq(S.dir, dir))
                 return FALSE;
+            // DEVIATION(DV824): a landing ahead carries the flight on whatever way it faces (a turn)
+            if (S is obj_structure_stairs_landing)
+                return FALSE;
         }
         return TRUE;
     }

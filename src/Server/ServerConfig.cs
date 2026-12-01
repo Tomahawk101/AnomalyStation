@@ -408,6 +408,7 @@ public sealed class ServerConfig
         + "  --airflow-radius N    tiles around each player whose air flow is sent for the streams (default 20; 0 off, at most 64)\n"
         + "  --move-speed-scale F  D106: the scale of every capsule's speed, tg's tiles per second times F (default 1; 0 to 4, above 0)\n"
         + "  --wall-height M       the height of every level's walls and ceiling in metres, 2 to 4 (default 2); the clients build their world with it\n"
+        + "  --storey S            off, A, C or B (storey prototype, DV820): a room height and a larger level spacing in place of --wall-height\n"
         + "  --spread-scale F      the share of tg's gun spread an aimed shot keeps, 0 to 2 (default 0.5; 1 is tg's)\n"
         + "  --run-delay D        tg's RUN_DELAY: the run speed's move delay in deciseconds (default 1.5, tg's game_options.txt)\n"
         + "  --walk-delay D        tg's WALK_DELAY: the walk speed's move delay in deciseconds (default 4)\n"

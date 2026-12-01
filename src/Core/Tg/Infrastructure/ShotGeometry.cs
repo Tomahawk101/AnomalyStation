@@ -334,16 +334,23 @@ public static class ShotGeometry
         dir = 0;
         if (t == null || GET_TURF_ABOVE(t) is not turf)
             return false;
+        // DEVIATION(DV822): the flight rises the level spacing over its slopes (FlightChain), a landing lying flat at its height
+        int tx = (int)Dm.num(t.x), ty = (int)Dm.num(t.y), tz = (int)Dm.num(t.z);
+        (int Piece, int Dir) here = FlightPieceAt(tx, ty, tz);
+        if (here.Piece == FlightChain.None || here.Piece == FlightChain.Slope && double.IsNaN(FlightProgress(here.Dir, 0, 0)))
+            return false;
+        dir = here.Dir;
+        return FlightChain.TryHeight(tx, ty, x / PixelsPerTile - tx, y / PixelsPerTile - ty, LevelPixels, (px, py) => FlightPieceAt(px, py, tz), out height);
+    }
+
+    // DV822: the stair piece on a tile: a landing is a flat, tg's other stairs a slope (FlightChain.Slope), with its dir
+    private static (int Piece, int Dir) FlightPieceAt(int x, int y, int z)
+    {
+        if (locate(x, y, z) is not turf t)
+            return (FlightChain.None, 0);
         foreach (obj_structure_stairs stairs in Dm.each<obj_structure_stairs>(t))
-        {
-            double progress = FlightProgress((int)Dm.num(stairs.dir), x / PixelsPerTile - Dm.num(t.x), y / PixelsPerTile - Dm.num(t.y));
-            if (double.IsNaN(progress))
-                continue;
-            dir = (int)Dm.num(stairs.dir);
-            height = progress * LevelPixels; // DEVIATION(DV820): the flight reaches the floor above
-            return true;
-        }
-        return false;
+            return (stairs is obj_structure_stairs_landing ? FlightChain.Flat : FlightChain.Slope, (int)Dm.num(stairs.dir));
+        return (FlightChain.None, 0);
     }
 
     /// <summary>

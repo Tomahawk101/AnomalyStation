@@ -93,6 +93,92 @@ public class StairsAndLaddersTests
         }
     }
 
+    // DV822, DV823: a slope, a landing and a slope up the middle column; the walker stays on its level on every piece and only the head is a terminator
+    [Fact]
+    public void AWalkerCrossingSlopeLandingSlopeStaysOnTheLevelUntilTheHead()
+    {
+        World world = Boot(out TgTestWorld.Log log);
+        using (world.Enter())
+        {
+            var foot = Dm.@new<obj_structure_stairs_north>(locate(3, 2, 1));
+            var landing = Dm.@new<obj_structure_stairs_landing>(locate(3, 3, 1));
+            landing.dir = NORTH;
+            var head = Dm.@new<obj_structure_stairs_north>(locate(3, 4, 1));
+            Assert.Equal(FALSE, Dm.num(foot.isTerminator()));
+            Assert.Equal(FALSE, Dm.num(landing.isTerminator()));
+            Assert.Equal(TRUE, Dm.num(head.isTerminator()));
+            mob_living_carbon_human bob = Dm.@new<mob_living_carbon_human>(locate(3, 2, 1));
+            world.Step(2);
+            Waiting.NoSleep(bob.Move(locate(3, 3, 1), NORTH));
+            world.Step(2);
+            Assert.Same(locate(3, 3, 1), bob.loc);
+            Waiting.NoSleep(bob.Move(locate(3, 4, 1), NORTH));
+            world.Step(2);
+            Assert.Same(locate(3, 4, 1), bob.loc);
+            Assert.Empty(log.Runtimes);
+        }
+    }
+
+    // DEVIATION(DV824): a landing ahead carries the flight on whatever way it faces: the slope before a turn is no terminator
+    [Fact]
+    public void ATurningLandingContinuesTheChain()
+    {
+        World world = Boot(out TgTestWorld.Log log);
+        using (world.Enter())
+        {
+            var slope = Dm.@new<obj_structure_stairs_north>(locate(2, 2, 1));
+            var turn = Dm.@new<obj_structure_stairs_landing>(locate(2, 3, 1));
+            turn.dir = EAST;
+            Assert.Equal(FALSE, Dm.num(slope.isTerminator()));
+            var plain = Dm.@new<obj_structure_stairs_north>(locate(4, 2, 1));
+            Dm.@new<obj_structure_stairs_east>(locate(4, 3, 1));
+            Assert.Equal(TRUE, Dm.num(plain.isTerminator())); // tg's rule for a turn onto other stairs is unchanged
+            Assert.Empty(log.Runtimes);
+        }
+    }
+
+    // DV823: a landing never lifts anyone, alone or leading nowhere
+    [Fact]
+    public void ALoneLandingLiftsNoOne()
+    {
+        World world = Boot(out TgTestWorld.Log log);
+        using (world.Enter())
+        {
+            var landing = Dm.@new<obj_structure_stairs_landing>(locate(3, 3, 1));
+            landing.dir = NORTH;
+            Assert.Equal(FALSE, Dm.num(landing.isTerminator()));
+            mob_living_carbon_human bob = Dm.@new<mob_living_carbon_human>(locate(3, 2, 1));
+            world.Step(2);
+            Waiting.NoSleep(bob.Move(locate(3, 3, 1), NORTH));
+            Waiting.NoSleep(bob.Move(locate(3, 4, 1), NORTH));
+            world.Step(2);
+            Assert.Same(locate(3, 4, 1), bob.loc);
+            Assert.Empty(log.Runtimes);
+        }
+    }
+
+    // DV822: stepping into the open space over a flight's head lands on it unhurt, as onto tg's one-tile stairs
+    [Fact]
+    public void SteppingIntoTheOpenSpaceOverAFlightsHeadLandsOnItUnhurt()
+    {
+        World world = Boot(out TgTestWorld.Log log);
+        using (world.Enter())
+        {
+            var landing = Dm.@new<obj_structure_stairs_landing>(locate(3, 2, 1));
+            landing.dir = NORTH;
+            Dm.@new<obj_structure_stairs_north>(locate(3, 3, 1));
+            mob_living_carbon_human bob = Dm.@new<mob_living_carbon_human>(locate(2, 3, 2));
+            world.Step(2);
+            float before = Dm.num(bob.get_brute_loss());
+            Waiting.NoSleep(bob.Move(locate(3, 3, 2), EAST));
+            world.Step(OpenSpaceTests.LandingTicks);
+            Assert.Same(locate(3, 3, 1), bob.loc);
+            Assert.Equal(before, Dm.num(bob.get_brute_loss()));
+            Assert.Equal(0f, Dm.num(bob.AmountKnockdown()));
+            Assert.Empty(log.Runtimes);
+        }
+    }
+
     [Fact]
     public void LaddersLinkVerticallyAndAClimbTakesASecondToTheOtherLevel()
     {
