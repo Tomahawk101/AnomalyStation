@@ -16,7 +16,7 @@ namespace Anomaly.Server.Tests.Integration;
 /// fluorosurfactant, 40 u water), throws it 7 tiles down the hallway and steps 4 tiles back; the foam never reaches the player,
 /// and the water tg's reaction left, scaled, lands as puddles when it fades. G2: in the janitor closet, tg's cleaner grenade with
 /// the player standing in the foam; tg's foam reaction uses up the water, the player's doses come out of the space cleaner, and
-/// the little left lands as puddles, under tg's wash threshold (DV828).
+/// the little left, under tg's 1 u wash amount a tile, is used up in the cleaning as it lands (DV847): no cleaner puddles.
 /// </summary>
 public class FoamResidueGameplayTests(ITestOutputHelper output)
 {
@@ -162,7 +162,7 @@ public class FoamResidueGameplayTests(ITestOutputHelper output)
     }
 
     [MetaServerFact]
-    public void G2_a_cleaner_grenade_leaves_its_undosed_space_cleaner_in_puddles()
+    public void G2_a_cleaner_grenade_leaves_no_cleaner_puddles()
     {
         using var w = new RealHeadlessWorld(new LoopbackOptions { Seed = 816, TimeoutSteps = 60000 },
             MapJoinTests.MapConfig("metastation", MetaServer.Folder()), strict: false);
@@ -186,13 +186,13 @@ public class FoamResidueGameplayTests(ITestOutputHelper output)
             Assert.False(Dm.each<obj_effect_particle_effect_fluid_foam>().Any(), "the foam faded within 60 s");
             float landed = WaterIn(Closet()) - before, startCleaner = start * cleanerShare, dosedCleaner = group.dm_dosed * cleanerShare;
             float cleanerLanded = Closet().Sum(t => FloorPuddle.On(t) is { } puddle ? Dm.num(((datum_reagents)puddle.reagents).get_reagent_amount(Cleaner)) : 0);
-            output.WriteLine($"G2: start {start:0.###} u ({startCleaner:0.###} u space cleaner), doses to the player {group.dm_dosed:0.###} u, water landed {landed:0.###} u, space cleaner in puddles {cleanerLanded:0.###} u over {puddles} puddles");
+            output.WriteLine($"G2: start {start:0.###} u ({startCleaner:0.###} u space cleaner), doses to the player {group.dm_dosed:0.###} u, water landed {landed:0.###} u, undosed space cleaner {startCleaner - dosedCleaner:0.###} u over {group.total_size} tiles, space cleaner in puddles {cleanerLanded:0.###} u, {puddles} puddles as the last foam ended");
             Assert.True(group.dm_dosed > 0, "the player stood in the foam and was dosed");
             Assert.Equal(0, waterShare); // tg's foam reaction used the water up
             Assert.Equal(1, cleanerShare, 0.001f);
             Assert.Equal(0, landed, 0.5f);
-            // no tile washed: a wash would have spent the cleaner that landed (DV828)
-            Assert.Equal(Math.Max(0, startCleaner - dosedCleaner), cleanerLanded, 0.05f);
+            Assert.True(startCleaner - dosedCleaner > 0, "some space cleaner was left after the doses");
+            Assert.Equal(0, cleanerLanded); // DV847: under 1 u a tile it is used up in the cleaning
             Assert.Equal(runtimes, w.World.RuntimeErrorCount);
         }
     }

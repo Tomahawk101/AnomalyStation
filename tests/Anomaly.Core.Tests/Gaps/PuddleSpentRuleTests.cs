@@ -134,7 +134,7 @@ public class PuddleSpentRuleTests
     }
 
     [Fact]
-    public void S5_half_a_unit_of_space_cleaner_does_not_wash_the_puddle_away()
+    public void S5_half_a_unit_of_space_cleaner_does_not_wash_the_puddle_away_and_is_used_up()
     {
         var r = Room(8285);
         r.In(() =>
@@ -145,8 +145,8 @@ public class PuddleSpentRuleTests
             float water = Puddled(typeof(datum_reagent_water)), cleaner = Puddled(typeof(datum_reagent_space_cleaner));
             _output.WriteLine($"S5: puddle {water} u water + {cleaner} u space cleaner");
             Assert.False(QDELETED(puddle));
-            Assert.Equal(10.5f, water + cleaner, 4);
-            Assert.Equal(0.5f, cleaner, 4);
+            Assert.Equal(10, water, 4);
+            Assert.Equal(0, cleaner); // DV847: under tg's 1 u wash amount the landing's cleaner is used up
         });
         r.AssertNoRuntimes();
     }

@@ -354,6 +354,11 @@ public static class FloorPuddle
         // DEVIATION(DV828): only the units tg's tile effect turned into something else leave the landing.
         foreach (var (type, units) in spent ?? [])
             await source.remove_reagent(type, min(units, Dm.num(source.get_reagent_amount(type))));
+        // DEVIATION(DV847): space cleaner under tg's 1 u wash amount is used up in the cleaning
+        var cleaner = Dm.each<datum_reagent_space_cleaner>(source.reagent_list).ToArray();
+        if (cleaner.Sum(r => Dm.num(r.volume)) is > 0 and < 1)
+            foreach (var r in cleaner)
+                await source.remove_reagent(r.type, Dm.num(r.volume));
         // DEVIATION(DV827): fuel never joins a puddle; what is still in the landing goes to the tile's pool.
         foreach (var fuel in Dm.each<datum_reagent_fuel>(source.reagent_list).ToArray())
             await UrcFuelPool.Receive(floor, fuel, Dm.num(fuel.volume));
