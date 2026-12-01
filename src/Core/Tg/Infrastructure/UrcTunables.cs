@@ -89,6 +89,9 @@ public static class UrcTunables
     public static readonly Entry OutsideFadeTickSeconds = Add("outside.fade_tick_seconds", 10, 1, 60, "s", "how often fading is applied");
     public static readonly Entry DevCleanTilesPerTick = Add("dev.clean_tiles_per_tick", 200, 10, 5000, "tiles", "tiles the dev command clean washes each tick (DV848)");
     public static readonly Entry OutsideSpacedHalfLife = Add("outside.spaced_half_life", 600, 0, 86400, "s", "half-life of gas-capable reagents on a station floor exposed to space, which leave into its air; 0 = off");
+    public static readonly Entry HalogenBreathUnitsPerKpa = Add("halogen.breath_units_per_kpa", 1, 0, 20, "u/kPa", "chlorine or fluorine taken in per breath for each kPa of it in the air");
+    public static readonly Entry HalogenSkinUnitsPerKpa = Add("halogen.skin_units_per_kpa", 0.25f, 0, 10, "u/kPa", "taken in through bare skin every 2 s for each kPa");
+    public static readonly Entry HalogenMinKpa = Add("halogen.min_kpa", 0.05f, 0, 10, "kPa", "partial pressure under which neither applies (tg's plasma threshold)");
 
     /// <summary>The entry named <paramref name="name"/>, or null.</summary>
     public static Entry Find(string name) => Entries.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));

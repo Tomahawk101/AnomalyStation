@@ -24,7 +24,7 @@ public static partial class GlobalProcs
             gas_info[array_idx] = Dm.list();
 
         DmList gas_types = subtypesof(typeof(datum_gas));
-        if (!(GAS_TYPE_COUNT == length(gas_types)))
+        if (!(GAS_TYPE_COUNT + UrcGases.GasTypeCount == length(gas_types))) // DEVIATION(DV843): the port's chlorine and fluorine are not in tg's count
             throw Dm.CRASH(assertion_message("code/modules/atmospherics/gasmixtures/gas_types.dm", 7, "GAS_TYPE_COUNT == length(gas_types)", "GAS_TYPE_COUNT != length(subtypesof(gas_types)), if you added new gas please increment GAS_TYPE_COUNT"), "code/modules/atmospherics/gasmixtures/gas_types.dm", 7);
         foreach (object gas_path__it in Dm.each(gas_types))
         {

@@ -280,6 +280,8 @@ public partial class obj_item_organ_lungs : obj_item_organ
         add_gas_reaction(typeof(datum_gas_tritium), while_present: nameof(too_much_tritium));
         add_gas_reaction(typeof(datum_gas_zauker), while_present: nameof(too_much_zauker));
         add_gas_reaction(typeof(datum_gas_antinoblium), while_present: nameof(too_much_antinoblium));
+        add_gas_reaction(typeof(datum_gas_chlorine), while_present: nameof(urc_breathe_chlorine)); // DEVIATION(DV843): breathed chlorine becomes its reagent
+        add_gas_reaction(typeof(datum_gas_fluorine), while_present: nameof(urc_breathe_fluorine)); // DEVIATION(DV843): breathed fluorine becomes its reagent
         return dot;
     }
 

@@ -70,6 +70,8 @@ REAL_DATE
 #BOIL_RULE /datum/reagent/pluoxium pluoxium 0.05 ANY FLOOR
 #BOIL_RULE /datum/reagent/zauker zauker 0.05 ANY FLOOR
 #BOIL_RULE /datum/reagent/nitrium_low_metabolization nitrium 0.05 ANY FLOOR
+#BOIL_RULE /datum/reagent/chlorine chlorine 0.05 239.11
+#BOIL_RULE /datum/reagent/fluorine fluorine 0.05 85.03
 #BOIL_VESSEL /obj/item/reagent_containers/cup/glass
 #BOIL_VESSEL /obj/item/reagent_containers/cup/soda_cans
 #BOIL_VESSEL /obj/item/reagent_containers/cup/bucket

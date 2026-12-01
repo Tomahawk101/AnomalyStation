@@ -86,6 +86,9 @@ public sealed class BoilTable
         new(typeof(datum_reagent_pluoxium), GAS_PLUOXIUM, 1 / FloorPuddle.UnitsPerMole, null, true),
         new(typeof(datum_reagent_zauker), GAS_ZAUKER, 1 / FloorPuddle.UnitsPerMole, null, true),
         new(typeof(datum_reagent_nitrium_low_metabolization), GAS_NITRIUM, 1 / FloorPuddle.UnitsPerMole, null, true),
+        // DEVIATION(DV843): chlorine and fluorine boil at their real boiling points into the port's own gases, from floors and open drinks.
+        new(typeof(datum_reagent_chlorine), UrcGases.GAS_URC_CHLORINE, 1 / FloorPuddle.UnitsPerMole, 239.11f, false),
+        new(typeof(datum_reagent_fluorine), UrcGases.GAS_URC_FLUORINE, 1 / FloorPuddle.UnitsPerMole, 85.03f, false),
     ];
 
     /// <summary>
