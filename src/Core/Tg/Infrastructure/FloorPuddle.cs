@@ -200,9 +200,10 @@ public static class FloorPuddle
     /// rest joins the tile's puddle first, so that it mixes and reacts there as one liquid. Whatever is then over the puddle's
     /// 100 units leaves as a proportional share of the mixture and spreads outward (see <see cref="Spread"/>). What no
     /// reachable tile has room for goes back into <paramref name="source"/>. Returns false when the target is not a solid
-    /// floor, so the caller clears the container as in tg.
+    /// floor, so the caller clears the container as in tg. With <paramref name="exposed"/> false, the liquid reached the floor
+    /// without tg's exposure (DV813), so nothing is removed as spent.
     /// </summary>
-    public static async DmTask<bool> KeepOnFloor(atom target, datum_reagents source, mob user = null, Dictionary<Type, float> absorbed = null)
+    public static async DmTask<bool> KeepOnFloor(atom target, datum_reagents source, mob user = null, Dictionary<Type, float> absorbed = null, bool exposed = true)
     {
         if (target is not turf_open_floor floor || isgroundlessturf(floor))
             return false;
@@ -210,8 +211,9 @@ public static class FloorPuddle
             await source.remove_reagent(type, amount);
         // DEVIATION(DV811): what boils off a floor leaves as it lands, before it can join the puddle.
         Boil(source, floor, onFloor: true);
-        foreach (var spent in Dm.each_cast<datum_reagent>(source.reagent_list).Where(r => !Admits(r, floor)).ToArray())
-            await source.remove_reagent(spent.type, spent.volume);
+        if (exposed)
+            foreach (var spent in Dm.each_cast<datum_reagent>(source.reagent_list).Where(r => !Admits(r, floor)).ToArray())
+                await source.remove_reagent(spent.type, spent.volume);
         if (source.total_volume <= 0)
             return true;
         var puddle = On(floor) ?? Dm.@new<obj_effect_decal_cleanable_mixed_spill>(floor);

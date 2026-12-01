@@ -36,6 +36,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - Hydrogen, healium, freon and the other gas reagents spilled on a floor now leave as their gas; in a beaker they stay liquid.
 - Server config: BOIL_RULE and BOIL_VESSEL lines set what boils off a floor or an open drink, and which containers boil.
 - A puddle that freezes now makes its floor ice and can't be drunk; it thaws back to water.
+- What someone throws up now lands in the puddle on the floor, where it can be sampled, mopped or drunk.
 - MetaStation's janitor closet has a floor drain: crowbar the cart on its grate to empty the mop bucket without a mess.
 
 ### Changed

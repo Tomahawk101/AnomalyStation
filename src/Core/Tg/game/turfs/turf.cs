@@ -1118,6 +1118,7 @@ public static partial class GlobalProcs
             vomit.create_reagents(chemicals_lost);
 
         await belly_reagents.trans_to(vomit, chemicals_lost, transferred_by: owner);
+        await FloorPuddle.KeepOnFloor(vomit.loc as atom, (datum_reagents)vomit.reagents, owner, exposed: false); // DEVIATION(DV813): the purged share joins the tile's floor puddle; off a solid floor it stays in the decal as in tg.
         // Clear the stomach of anything even not food
         foreach (datum_reagent reagent in Dm.each_cast<datum_reagent>(belly_reagents.reagent_list.Copy()))
         {
