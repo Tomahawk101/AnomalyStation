@@ -87,8 +87,17 @@ public static class ShotGeometry
     /// ceiling's height unless a storey option leaves a deck over it).</summary>
     public static float LevelPixels => LevelHeight.SpacingPixels(World.CurrentOrNull);
 
-    /// <summary>DV820: <paramref name="t"/> has a level above it whose turf over it is open space or space: nothing covers its deck's height.</summary>
-    public static bool OpenAbove(turf t) => GET_TURF_ABOVE(t) is turf_open_openspace or turf_open_space;
+    /// <summary>
+    /// DV820: the shot <paramref name="p"/> in <paramref name="here"/> can go on up into the level above (<see cref="PassLevel"/>'s test): no ceiling of the
+    /// cell's own, and the way up open (open space, a ladder's hatch, or a glass floor the shot passes). Then the deck's height is open to it and it leaves
+    /// the level at the level spacing; else it meets the ceiling at the room height.
+    /// </summary>
+    public static bool OpenAbove(obj_projectile p, turf here)
+    {
+        if (CeilingSystem.Of(World.Current).At((int)Dm.num(here.x), (int)Dm.num(here.y), (int)Dm.num(here.z)).Exists || GET_TURF_ABOVE(here) is not turf next)
+            return false;
+        return InHatch(p, next) || PassesGlass(p) && next is turf_open_floor_glass || Dm.num(here.zPassOut(UP)) != 0 && Dm.num(next.zPassIn(UP)) != 0;
+    }
 
     /// <summary>The height an unaimed shot is drawn at: the middle of a mob's picture (0.8 m, 12.8 px).</summary>
     public const float UnaimedHeightPixels = 12.8f;
@@ -165,7 +174,7 @@ public static class ShotGeometry
         double dx = x - p.dm_origin_x, dy = y - p.dm_origin_y;
         double travelled = Math.Sqrt(dx * dx + dy * dy);
         // DEVIATION(DV820): a rising line meets the ceiling at the room's height, or, open above, leaves the level at the level spacing
-        double top = p.loc is turf t && OpenAbove(t) ? LevelPixels : CeilingPixels;
+        double top = p.loc is turf t && OpenAbove(p, t) ? LevelPixels : CeilingPixels;
         double exit = ((p.dm_slope < 0f ? 0.0 : top) - p.dm_origin_h) / p.dm_slope;
         return Math.Max(0.0, exit - travelled);
     }

@@ -1541,7 +1541,7 @@ public partial class obj_projectile : obj
             dm_shot = true;
             dm_origin_x = Dm.num(eye_turf.x) * ICON_SIZE_X + pixel_x;
             dm_origin_y = Dm.num(eye_turf.y) * ICON_SIZE_Y + pixel_y;
-            dm_origin_h = (float)Math.Clamp(aim_up, 0, 2 * ShotGeometry.CeilingPixels);
+            dm_origin_h = (float)Math.Clamp(aim_up, 0, ShotGeometry.LevelPixels + ShotGeometry.CeilingPixels); // DEVIATION(DV820): an eye up a flight is up to a level spacing over its floor
             dm_rewind = ClientSeam.ReadRewind(modifiers); // DEVIATION(DV527): the others are tested where the shooter saw them
             // DEVIATION(DV526): an eye high on the stairs' flight is over its level's top: the shot starts on the level above
             await ShotGeometry.StartOnLevelAbove(this);
