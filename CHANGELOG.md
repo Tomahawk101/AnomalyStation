@@ -43,6 +43,7 @@ client's top-right corner, in its window title and in the first line of the serv
 
 ### Fixed
 
+- Fixed an air runtime when a fire melts a wall or floor next to a hot tile.
 - Esc now closes the Settings window first if it is open, then the Esc menu behind it.
 - The client log keeps long chat lines whole instead of cutting them at 120 characters; messages themselves stay capped at 1,024.
 - Wall-tearing mobs such as mooks now stop once a rock wall is torn down, instead of tearing at it again with a server error. /tg/ faithful.

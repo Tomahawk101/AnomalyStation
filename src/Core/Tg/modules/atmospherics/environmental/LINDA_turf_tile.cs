@@ -925,6 +925,7 @@ public partial class turf : atom
                     neighbor.archive();
 
                 await neighbor.neighbor_conduct_with_src(this);
+                neighbor = (turf)turf.dm_identity(neighbor); // TURF-IDENTITY: tg's neighbor names the cell, whose turf neighbor_conduct_with_src may have replaced
 
                 neighbor.consider_superconductivity();
             }
