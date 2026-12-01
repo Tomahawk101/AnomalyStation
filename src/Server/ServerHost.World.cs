@@ -1160,7 +1160,12 @@ public sealed partial class ServerHost
                     (ClickButton button, ClickModifiers modifiers) = ChordOf(click);
                     // DV760: the Pick up line takes no entry's place, so the answer without it is upstream's (KeyChips.ToUpstream, the client's Classic)
                     if (message.Hints.Exists(h => h != pickUp && (h.Action == ContextHintAction.Click && h.Button == button && h.Modifiers == modifiers || string.Equals(h.Label, click.Label, StringComparison.OrdinalIgnoreCase)))) continue;
-                    message.Hints.Add(new ContextHint(ClickButton.Left, ClickModifiers.None, click.Label, ContextHintAction.Extra));
+                    // DEVIATION(DV764): a click whose tg proc does nothing now is no entry; one with a written name goes as that click, as tg's own
+                    // context line would
+                    if (HintNames.DoesNothing(clicker, target, click)) continue;
+                    message.Hints.Add(HintNames.Of(clicker, target, click) is string named
+                        ? new ContextHint(button, modifiers, named)
+                        : new ContextHint(ClickButton.Left, ClickModifiers.None, click.Label, ContextHintAction.Extra));
                 }
             }
 
