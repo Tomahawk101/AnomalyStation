@@ -298,6 +298,41 @@ public static class StorageColumn
         };
     }
 
+    /// <summary>
+    /// DEVIATION(DV809): the compact container view: <paramref name="panel"/> alone, laid out as an own storage's panel of the column (the other
+    /// container's too, never pinned), standing on the bottom of <paramref name="bounds"/>, as tall as its cells need and at most as tall as
+    /// <paramref name="bounds"/>, its rows scrolling by <paramref name="scroll"/> past that. <see cref="Drawn"/> and <see cref="AreaAt"/> read it as
+    /// they read the column. Nothing where <see cref="CompactRoom"/> is false.
+    /// </summary>
+    public static StorageColumnLayout Compact(HudRect bounds, float cell, float unit, StoragePanel panel, float scroll)
+    {
+        if (!CompactRoom(bounds, cell, unit))
+            return StorageColumnLayout.None with { Column = bounds };
+        float pad = Math.Max(1f, MathF.Round(UiTokens.StoragePanelPad * unit)), gap = Math.Max(0f, MathF.Round(UiTokens.StorageCellGap * unit));
+        float between = MathF.Round(UiTokens.StoragePanelGap * unit), bar = Math.Max(1f, MathF.Round(UiTokens.StorageScrollBar * unit));
+        cell = MathF.Floor(cell);
+        var panels = new[] { panel };
+        float height = Math.Min(MathF.Ceiling(Measure(bounds.Width, cell, unit, pad, gap, between, panels, 1)), bounds.Height);
+        var area = new HudRect(bounds.Left, bounds.Bottom - height, bounds.Width, height);
+        var rects = new StoragePanelRects[1];
+        (float content, float moved, float max, HudRect track, HudRect thumb) = PlaceOwn(area, cell, unit, pad, gap, between, bar, panels, 1, scroll, rects);
+        return new StorageColumnLayout(area, rects, content, moved, max, track, thumb, cell) { Whole = area };
+    }
+
+    /// <summary>
+    /// DV809: whether <paramref name="bounds"/> hold the compact view's least: a panel's header and one row of cells beside room for the scroll bar
+    /// (<see cref="Compact"/>); where they do not, an opened container shows in the inventory instead.
+    /// </summary>
+    public static bool CompactRoom(HudRect bounds, float cell, float unit)
+    {
+        float pad = Math.Max(1f, MathF.Round(UiTokens.StoragePanelPad * unit)), gap = Math.Max(0f, MathF.Round(UiTokens.StorageCellGap * unit));
+        float bar = Math.Max(1f, MathF.Round(UiTokens.StorageScrollBar * unit));
+        if (bounds.Width - 2 * pad - bar - pad < UiTokens.TabCellMinPixels || bounds.Height <= 0f)
+            return false;
+        (int perRow, float side) = Grid(bounds.Width, MathF.Floor(cell), pad, gap);
+        return PanelHeight(1, perRow, side, HeaderHeight(side, unit), pad, gap) <= bounds.Height;
+    }
+
     // The first `count` panels in `area`, top to bottom, scrolled (the slice 4B-2 column): their rects into `rects`; the content's height, the scroll
     // place kept from 0 to the overflow, and the scroll bar's track and thumb when they overflow.
     private static (float Content, float Scroll, float Max, HudRect Track, HudRect Thumb) PlaceOwn(HudRect area, float cell, float unit, float pad, float gap,

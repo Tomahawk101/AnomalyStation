@@ -493,9 +493,13 @@ public static class InventoryRules
     /// server lists it only while tg keeps it open, so the client never closes it unseen (on the human HUD its window is withheld instead).
     /// </summary>
     public static bool ListedWindow(IEnumerable<long> windowItems, IReadOnlyList<CarriedStorage> storages, long actedOn)
+        => ListedStorage(windowItems, storages, actedOn) != 0;
+
+    /// <summary>The listed storage (its entity) tg's storage window shows (<see cref="ListedWindow"/>), 0 for none: DV809's compact view opens on it.</summary>
+    public static long ListedStorage(IEnumerable<long> windowItems, IReadOnlyList<CarriedStorage> storages, long actedOn)
     {
         if (storages == null || storages.Count == 0)
-            return false;
+            return 0;
         bool any = false;
         foreach (long item in windowItems ?? Array.Empty<long>())
         {
@@ -507,18 +511,18 @@ public static class InventoryRules
                 foreach (StorageItem i in s.Items)
                 {
                     if (i.Entity == item)
-                        return true;
+                        return s.Entity;
                 }
             }
         }
         if (any || actedOn == 0)
-            return false;
+            return 0;
         foreach (CarriedStorage s in storages)
         {
             if (s.Entity == actedOn && s.Items.Count == 0 && s.Place != StoragePlace.Other)
-                return true;
+                return s.Entity;
         }
-        return false;
+        return 0;
     }
 }
 

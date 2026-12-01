@@ -57,6 +57,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - Dev command clean [RADIUS|all] washes puddles, piles, pools and decals from an area or a whole level, in batches (testing tool).
 - A soup pot that boils over spills what it loses onto the floor under it.
 - Spilled chlorine and fluorine boil into toxic gases that burn bare skin and lungs; masks and sealed suits protect.
+- HUD option: open bags, boxes and kits in a compact panel above your hands, the world still in view, instead of the full inventory.
 
 ### Changed
 
