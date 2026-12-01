@@ -64,6 +64,8 @@ public partial class obj_effect_decal_cleanable_blood : obj_effect_decal_cleanab
             total_dry_time = drying_time;
             START_PROCESSING(SSblood_drying, this);
         }
+        if (!Dm.truthy(dried) && this is not obj_effect_decal_cleanable_blood_gibs)
+            UrcOutside.Watch(this); // DEVIATION(DV846): a splatter's real-blood units fade on a floor open to space
 
         Waiting.NoSleep(AddElement(typeof(datum_element_connect_loc), loc_connections));
 

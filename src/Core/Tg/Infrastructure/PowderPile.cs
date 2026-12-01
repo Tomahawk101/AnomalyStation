@@ -131,6 +131,7 @@ public partial class obj_effect_decal_cleanable_powder_pile : obj_effect_decal_c
         if (Dm.eq(dot, INITIALIZE_HINT_QDEL))
             return dot;
         create_reagents(UrcTunables.PileFullUnits.Value, DRAWABLE);
+        UrcOutside.Watch(this); // DEVIATION(DV846): it fades on a floor open to space or outdoors
         // DEVIATION(DV807): a hot held item heats the pile as it heats a cup's (_cup.dm:46, reagents_item_heatable.dm:14).
         Waiting.NoSleep(AddElement(typeof(datum_element_reagents_item_heatable)));
         RegisterSignal((datum)reagents, COMSIG_REAGENTS_HOLDER_UPDATED, nameof(on_pile_changed));

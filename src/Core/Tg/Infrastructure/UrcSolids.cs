@@ -67,6 +67,7 @@ public static class UrcSolids
             decal.reagent_amount = 0;
         }
         var holder = (datum_reagents)decal.reagents;
+        UrcOutside.Watch(decal); // DEVIATION(DV846): a decal holding units fades on a floor open to space
         holder.maximum_volume = holder.total_volume + units + CHEMICAL_VOLUME_ROUNDING;
         await holder.add_reagent(reagentType, units, data as DmList, reagtemp: temperature ?? T20C);
         switch (decal)

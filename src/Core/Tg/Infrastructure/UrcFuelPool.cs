@@ -44,6 +44,7 @@ public static class UrcFuelPool
     /// <summary>Adds 5 u of welding fuel per burn stack to <paramref name="pool"/>, unless <see cref="Receive"/> is filling it.</summary>
     public static void Seed(obj_effect_decal_cleanable_fuel_pool pool, float burnStacks)
     {
+        UrcOutside.Watch(pool); // DEVIATION(DV846): every pool passes here as it initializes; it fades on a floor open to space
         if (filling || burnStacks <= 0)
             return;
         var holder = (datum_reagents)pool.reagents;

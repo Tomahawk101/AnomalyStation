@@ -51,6 +51,8 @@ public static class FloorPuddle
     /// </summary>
     public static void Boil(datum_reagents holder, atom from, bool onFloor, bool thresholdsOnly = false)
     {
+        // DEVIATION(DV846): below outside.vacuum_kpa only the pressure's share of what boils becomes gas; the rest vanishes.
+        float gasShare = get_turf(from) is turf_open { air: datum_gas_mixture } here ? UrcOutside.GasShare(here) : 1;
         foreach (var (reagent, gas, molesPerUnit, boils, floorOnly) in BoilTable.Current.Rules)
         {
             if ((boils is { } kelvin ? holder.chem_temp < kelvin : thresholdsOnly) || floorOnly && !onFloor)
@@ -58,28 +60,30 @@ public static class FloorPuddle
             float units = Dm.num(holder.get_reagent_amount(reagent));
             if (units <= 0 || get_turf(from) is not turf_open { air: datum_gas_mixture } floor)
                 continue;
-            floor.atmos_spawn_air(Dm.text("[]=[];[]", gas, units * molesPerUnit, TURF_TEMPERATURE(holder.chem_temp)));
+            if (gasShare > 0)
+                floor.atmos_spawn_air(Dm.text("[]=[];[]", gas, units * molesPerUnit * gasShare, TURF_TEMPERATURE(holder.chem_temp)));
             Waiting.NoSleep(holder.del_reagent(reagent));
         }
         // DEVIATION(DV841): on a floor, saltwater boils by water's rule, leaving half its units as salt.
         if (onFloor && BoilTable.Current.Rules.FirstOrDefault(rule => rule.Reagent == typeof(datum_reagent_water)) is { } water
             && (water.Boils is { } waterBoils ? holder.chem_temp >= waterBoils : !thresholdsOnly) && get_turf(from) is turf_open { air: datum_gas_mixture } open)
-            Waiting.NoSleep(SplitBrine(holder, Dm.num(holder.get_reagent_amount(typeof(datum_reagent_water_salt))), open, holder.chem_temp));
+            Waiting.NoSleep(SplitBrine(holder, Dm.num(holder.get_reagent_amount(typeof(datum_reagent_water_salt))), open, holder.chem_temp, gasShare));
     }
 
     /// <summary>
     /// DV841: <paramref name="units"/> of <paramref name="holder"/>'s saltwater dry or boil off a floor as tg's recipe backwards
     /// (others.dm:910-912): half the units leave as water vapor at <paramref name="temperature"/> into <paramref name="floor"/>'s air,
-    /// half stay as salt.
+    /// half stay as salt. DV846: only <paramref name="gasShare"/> of that vapor reaches the air; the rest vanishes.
     /// </summary>
-    public static async DmTask SplitBrine(datum_reagents holder, float units, turf_open floor, float temperature)
+    public static async DmTask SplitBrine(datum_reagents holder, float units, turf_open floor, float temperature, float gasShare = 1)
     {
         units = min(units, Dm.num(holder.get_reagent_amount(typeof(datum_reagent_water_salt))));
         if (units <= 0)
             return;
         await holder.remove_reagent(typeof(datum_reagent_water_salt), units);
         await holder.add_reagent(typeof(datum_reagent_consumable_salt), units / 2, reagtemp: temperature);
-        floor.atmos_spawn_air(Dm.text("[]=[];TEMP=[]", GAS_WATER_VAPOR, units / 2 / UnitsPerMole, temperature));
+        if (gasShare > 0)
+            floor.atmos_spawn_air(Dm.text("[]=[];TEMP=[]", GAS_WATER_VAPOR, units / 2 / UnitsPerMole * gasShare, temperature));
     }
 
     /// <summary>
@@ -515,6 +519,7 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         // DEVIATION(DV799): DRAWABLE, so tg's syringe draws a sample from the puddle as from any container (syringes.dm:96).
         // DEVIATION(DV801): an ordinary reacting holder, so liquids that meet on the floor react there with tg's recipes.
         create_reagents(UrcTunables.PuddleCapacity.Value, DRAWABLE);
+        UrcOutside.Watch(this); // DEVIATION(DV846): it fades on a floor open to space or outdoors
         // DEVIATION(DV807): a hot held item heats the puddle's liquid as it heats a cup's (_cup.dm:46, reagents_item_heatable.dm:14).
         Waiting.NoSleep(AddElement(typeof(datum_element_reagents_item_heatable)));
         RegisterSignal((datum)reagents, COMSIG_REAGENTS_HOLDER_UPDATED, nameof(on_puddle_changed));
@@ -749,13 +754,15 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
     {
         var pool = (datum_reagents)reagents;
         float temperature = pool.chem_temp, plain = min(water, dried);
+        bool airborne = UrcOutside.Pressure(floor) > UrcTunables.OutsideVacuumKpa.Value; // DEVIATION(DV846): in vacuum the dried water leaves no vapor
         if (plain > 0)
         {
             await pool.remove_reagent(typeof(datum_reagent_water), plain);
-            floor.atmos_spawn_air(Dm.text("[]=[];TEMP=[]", GAS_WATER_VAPOR, plain / FloorPuddle.UnitsPerMole, temperature));
+            if (airborne)
+                floor.atmos_spawn_air(Dm.text("[]=[];TEMP=[]", GAS_WATER_VAPOR, plain / FloorPuddle.UnitsPerMole, temperature));
         }
         if (dried > plain)
-            await FloorPuddle.SplitBrine(pool, dried - plain, floor, temperature);
+            await FloorPuddle.SplitBrine(pool, dried - plain, floor, temperature, airborne ? 1 : 0);
         if (water + brine - dried > 0)
             await floor.MakeSlippery(TURF_WET_WATER, min_wet_time: UrcTunables.PuddleWetFloorSeconds.Value * SECONDS, wet_time_to_add: 0);
     }
