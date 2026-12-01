@@ -85,10 +85,11 @@ public partial class MapRenderer
         if (!up)
             AddBlockFace(record, basis, center + new Vector3(0, TopLift, 0), PieceParts.BlockTop, p.Shape == RenderKind.Grille ? GrilleTopPicture(record)
                 : FacePicture(record, 0, window ? joined & ~StepsOf(p, joined, 0) : joined, ownId), Pane(record));
-        if (window && !down)
+        TurfKind ownTurf = KindOf(_replica.TurfTypeIndexAt(p.X, p.Y, p.Z));
+        if (window && BlockFaces.KeepsBase(down, ownTurf))
         {
             // D147's plate hides the plating's pipes and cables: a window standing on open space has none to hide (the owner, 2026-11-10)
-            if (KindOf(_replica.TurfTypeIndexAt(p.X, p.Y, p.Z)) != TurfKind.Void)
+            if (ownTurf != TurfKind.Void)
                 AddBlockFace(record, Basis.Identity, center + new Vector3(0, WindowFloorLift, 0), PieceParts.BlockBottom, _atlas.Swatch(WindowBaseColour));
             AddBlockFace(record, Basis.Identity, center + new Vector3(0, WindowRimLift, 0), PieceParts.BlockBottom, FacePicture(record, 0, joined & ~StepsOf(p, joined, -1), ownId));
         }

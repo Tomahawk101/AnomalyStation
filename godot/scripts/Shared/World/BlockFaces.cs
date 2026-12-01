@@ -170,6 +170,12 @@ public static class BlockFaces
     public static bool JoinsAbove(TurfKind upperTurf, bool deck) => upperTurf == TurfKind.Void || deck && upperTurf == TurfKind.Open;
 
     /// <summary>
+    /// Whether a full-tile window keeps its base (D147's plate over the plating, and the rim of its frame on the floor): unless it is joined to the window below
+    /// it and stands on open space. DV826: one joined across a floor stands on plating, which the plate still hides.
+    /// </summary>
+    public static bool KeepsBase(bool joinedBelow, TurfKind ownTurf) => !joinedBelow || ownTurf != TurfKind.Void;
+
+    /// <summary>
     /// DEVIATION(DV825): how tall a full-tile window's block is drawn: a window joined to the one above it runs from its floor to the floor above (the level
     /// spacing), so the pane carries on through the deck's height; any other the room's height.
     /// </summary>
