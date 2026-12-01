@@ -56,6 +56,7 @@ client's top-right corner, in its window title and in the first line of the serv
 ### Changed
 
 - Settings: rows are grouped for easier navigation and a less overwhelming first look; the window remembers which groups were open.
+- Reagent storms rain 5u at a time on each tile and never run dry; spilled storm fuel, ants or blood no longer stops the rain.
 
 ### Fixed
 

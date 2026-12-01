@@ -55,6 +55,7 @@ public partial class datum_weather : datum
             weather_color = weather_reagent.color;
             weather_reagent_holder = Dm.@new<obj_effect_abstract>((object)null); // spawns in nullspace
             weather_reagent_holder.create_reagents(WEATHER_REAGENT_VOLUME, NO_REACT);
+            ((datum_reagents)weather_reagent_holder.reagents).dm_endless = true; // DEVIATION(DV845): a reagent storm is an endless outside source
             await ((datum_reagents)weather_reagent_holder.reagents).add_reagent(reagent_id, WEATHER_REAGENT_VOLUME);
             ((datum_reagents)weather_reagent_holder.reagents).set_temperature(weather_temperature);
         }
@@ -486,13 +487,13 @@ public partial class datum_weather : datum
         if (weather_reagent == null || weather_reagent_holder == null)
             return;
 
-        await ((datum_reagents)weather_reagent_holder.reagents).expose(weather_turf, TOUCH, TURF_REAGENT_VOLUME_MULTIPLIER);
+        await ((datum_reagents)weather_reagent_holder.reagents).expose(weather_turf, TOUCH, UrcTunables.WeatherHitScale.Value); // DEVIATION(DV845): a weather hit carries the storm's 5 u times weather.hit_scale
         foreach (atom thing in Dm.each_cast<atom>(weather_turf.contents.Copy()))
         {
             if (Dm.truthy(thing.IsObscured()) || isliving(thing))
                 continue;
 
-            await ((datum_reagents)weather_reagent_holder.reagents).expose(thing, TOUCH, TURF_REAGENT_VOLUME_MULTIPLIER);
+            await ((datum_reagents)weather_reagent_holder.reagents).expose(thing, TOUCH, UrcTunables.WeatherHitScale.Value); // DEVIATION(DV845): a weather hit carries the storm's 5 u times weather.hit_scale
 
             // Time for the sophisticated art of catching sky-booze
             if (thing is not obj_item_reagent_containers container)
@@ -502,7 +503,7 @@ public partial class datum_weather : datum
                 continue;
 
             // tg passes TURF_REAGENT_VOLUME_MULTIPLIER as add_reagent's data (its third argument), which water and the rain reagents ignore
-            await ((datum_reagents)container.reagents).add_reagent(weather_reagent.type, WEATHER_REAGENT_VOLUME);
+            await ((datum_reagents)container.reagents).add_reagent(weather_reagent.type, WEATHER_REAGENT_VOLUME * UrcTunables.WeatherHitScale.Value); // DEVIATION(DV845): a weather hit carries the storm's 5 u times weather.hit_scale
         }
 
         if (weather_reagent is datum_reagent_water)

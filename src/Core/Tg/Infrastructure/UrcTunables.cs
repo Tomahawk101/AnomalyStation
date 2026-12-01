@@ -82,6 +82,7 @@ public static class UrcTunables
     public static readonly Entry PasteUnitsPerItem = Add("paste.units_per_item", 5, 0, 50, "u", "flour paste one item's coat needs and uses");
     public static readonly Entry AcidCoatMinUnits = Add("acid.coat_min_units", 1, 0.01f, 100, "u", "acid in a puddle from which it keeps its floor coated");
     public static readonly Entry FoamResidueShare = Add("foam.residue_share", 1, 0, 1, "fraction", "share of tg's scaled foam load that a foam carries to its floor (residue and floor budget); 1 is tg's load, 0.3125 an ordinary foam's source");
+    public static readonly Entry WeatherHitScale = Add("weather.hit_scale", 1, 0, 10, "times", "each reagent-storm hit on a tile, a thing or an open container carries the storm's 5 u times this; 3 is tg's x3 on tiles");
 
     /// <summary>The entry named <paramref name="name"/>, or null.</summary>
     public static Entry Find(string name) => Entries.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));

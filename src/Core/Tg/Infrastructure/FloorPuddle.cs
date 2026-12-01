@@ -30,6 +30,9 @@ public partial class datum_reagents
     /// else (<see cref="FloorPuddle.NoteSpent"/>); null at any other time (DV828).
     /// </summary>
     public Dictionary<Type, float> dm_spent;
+
+    /// <summary>An endless outside source (a reagent storm's holder): a floor home it fills takes what the exposure carries and removes nothing (DV845).</summary>
+    public bool dm_endless;
 }
 
 public static class FloorPuddle

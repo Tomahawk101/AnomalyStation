@@ -33,8 +33,9 @@ public static class UrcSource
 
     /// <summary>
     /// Takes up to <paramref name="units"/> of <paramref name="reagent"/> from its source for a floor home and returns the units
-    /// taken: 0 while held or with no holder; from a living foam or smoke tile, what its group still carries of the type; from
-    /// any other holder, what it holds, removed from it. Read the reagent's data and temperature before calling.
+    /// taken: 0 while held or with no holder; from a living foam or smoke tile, what its group still carries of the type; from an
+    /// endless holder (a reagent storm), all of it, removing nothing; from any other holder, what it holds, removed from it. Read
+    /// the reagent's data and temperature before calling.
     /// </summary>
     public static async DmTask<float> GiveUp(datum_reagent reagent, float units)
     {
@@ -47,6 +48,8 @@ public static class UrcSource
                 group.dm_budget[reagent.type] = carried - take;
             return take;
         }
+        if (holder.dm_endless)
+            return units; // DEVIATION(DV845): a reagent storm gives each home what its hit carries and never runs dry
         return Dm.num(await holder.remove_reagent(reagent.type, min(units, Dm.num(reagent.volume))));
     }
 
