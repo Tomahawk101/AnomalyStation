@@ -17,19 +17,12 @@ public static class DrinkContainers
         => cup is obj_item_reagent_containers_cup_glass or obj_item_reagent_containers_cup_soda_cans;
 
     /// <summary>
-    /// The open vessels that boil like drinks, each with its subtypes: nothing needs them hot. The bucket (_cup.dm:585), the
-    /// jerrycan (jerrycan.dm:42) and the watering can (watering_can.dm:1). Not drinks: nobody drinks from a bucket.
-    /// </summary>
-    public static readonly Type[] OpenVessels =
-        [typeof(obj_item_reagent_containers_cup_bucket), typeof(obj_item_reagent_containers_cup_jerrycan), typeof(obj_item_reagent_containers_cup_watering_can)];
-
-    /// <summary>
-    /// Whether <paramref name="cup"/>, while open, boils off what <see cref="FloorPuddle.Boils"/> lists (DV810): the drinks
-    /// (<see cref="IsDrink"/>) and the <see cref="OpenVessels"/>. Every other cup is a heating vessel (beaker, test tube, chem
-    /// bottle, mortar, soup pot, coffee pot, bowl, Mauna mug) and keeps its liquid at any temperature.
+    /// Whether <paramref name="cup"/>, while open, boils off what its world's <see cref="BoilTable"/> lists (DV810): it is one
+    /// of the table's vessels or a subtype (by default the drinks and the open bucket, jerrycan and watering can,
+    /// <see cref="BoilTable.DefaultVessels"/>). Every other cup is a heating vessel and keeps its liquid at any temperature.
     /// </summary>
     public static bool BoilsOpen(obj_item_reagent_containers_cup cup)
-        => IsDrink(cup) || OpenVessels.Any(vessel => vessel.IsInstanceOfType(cup));
+        => BoilTable.Current.Vessels.Any(vessel => vessel.IsInstanceOfType(cup));
 }
 
 public partial class obj_item_reagent_containers_cup

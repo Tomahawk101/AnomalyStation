@@ -45,36 +45,14 @@ public static class FloorPuddle
     public const float UnitsPerMole = 20;
 
     /// <summary>
-    /// DV810, DV811: the liquids that leave a floor puddle, or an open drink or vessel (<see cref="DrinkContainers.BoilsOpen"/>),
-    /// as gas, one row each: the reagent (its own type, not its subtypes), the gas it becomes, the moles of gas a unit makes, the
-    /// temperature at or above which all of it leaves at once (null: at any temperature), and whether it leaves a floor only
-    /// (from a container it never does). tg's own gas reagents (<see cref="FormsGas"/>) and liquid plasma keep tg's rules and
-    /// are not listed.
-    /// </summary>
-    public static readonly (Type Reagent, string Gas, float MolesPerUnit, float? Boils, bool FloorOnly)[] BoilsOff =
-    [
-        (typeof(datum_reagent_water), GAS_WATER_VAPOR, 1 / UnitsPerMole, WATER_BOILING_POINT, false),
-        // DV811: the reagents of tg's other gases leave a floor as their gas. Hydrogen boils at 20.28 K and Halon 1301 at
-        // 215.4 K (-57.75 C), their real boiling points at one atmosphere; freon at tg's FREON_TERMINAL_TEMPERATURE.
-        (typeof(datum_reagent_hydrogen), GAS_HYDROGEN, 1 / UnitsPerMole, 20.28f, true),
-        (typeof(datum_reagent_halon), GAS_HALON, 1 / UnitsPerMole, 215.4f, true),
-        (typeof(datum_reagent_freon), GAS_FREON, 1 / UnitsPerMole, FREON_TERMINAL_TEMPERATURE, true),
-        (typeof(datum_reagent_healium), GAS_HEALIUM, 1 / UnitsPerMole, null, true),
-        (typeof(datum_reagent_hypernoblium), GAS_HYPER_NOBLIUM, 1 / UnitsPerMole, null, true),
-        (typeof(datum_reagent_pluoxium), GAS_PLUOXIUM, 1 / UnitsPerMole, null, true),
-        (typeof(datum_reagent_zauker), GAS_ZAUKER, 1 / UnitsPerMole, null, true),
-        (typeof(datum_reagent_nitrium_low_metabolization), GAS_NITRIUM, 1 / UnitsPerMole, null, true),
-    ];
-
-    /// <summary>
-    /// DV810: every row of <see cref="BoilsOff"/> whose temperature <paramref name="holder"/> has reached leaves it at once, in
+    /// DV810: every rule of the world's <see cref="BoilTable"/> whose temperature <paramref name="holder"/> has reached leaves it at once, in
     /// the shape of tg's plasma boil (toxin_reagents.dm:130-140): its gas at the liquid's temperature joins the air of
-    /// <paramref name="from"/>'s tile, then the reagent is deleted. A floor-only row leaves only when <paramref name="onFloor"/>.
+    /// <paramref name="from"/>'s tile, then the reagent is deleted. A floor-only rule leaves only when <paramref name="onFloor"/>.
     /// With no open tile with air, nothing happens.
     /// </summary>
     public static void Boil(datum_reagents holder, atom from, bool onFloor)
     {
-        foreach (var (reagent, gas, molesPerUnit, boils, floorOnly) in BoilsOff)
+        foreach (var (reagent, gas, molesPerUnit, boils, floorOnly) in BoilTable.Current.Rules)
         {
             if (holder.chem_temp < boils || floorOnly && !onFloor)
                 continue;

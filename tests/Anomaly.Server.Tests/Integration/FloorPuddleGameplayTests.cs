@@ -40,9 +40,9 @@ public class FloorPuddleGameplayTests
         public turf Floor;
         public ClickTarget Tile = new(TargetKind.Turf, 0, 11, 10, 1);
 
-        public static Bench Start(ulong seed, bool pen = true, int x = 11, int y = 10)
+        public static Bench Start(ulong seed, bool pen = true, int x = 11, int y = 10, ServerConfig config = null)
         {
-            var w = new RealHeadlessWorld(new LoopbackOptions { Seed = seed, TimeoutSteps = 2000 });
+            var w = new RealHeadlessWorld(new LoopbackOptions { Seed = seed, TimeoutSteps = 2000 }, config);
             var player = w.Join("Chemist");
             var me = (mob_living_carbon_human)w.MobOf(player);
             turf floor;

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using Anomaly.Protocol;
 
 namespace Anomaly.Server;
@@ -124,6 +125,18 @@ public sealed class ServerConfig
     /// <c>ShotSpread</c>.
     /// </summary>
     public float SpreadScale { get; init; } = DefaultSpreadScale;
+
+    /// <summary>
+    /// DV810, DV811: the config file's <c>BOIL_RULE</c> lines (<c>REAGENT_PATH GAS_ID MOL_PER_UNIT KELVIN|ANY [FLOOR]</c>), which
+    /// replace the built-in rules of what boils off (<see cref="Anomaly.Core.Tg.BoilTable.DefaultRules"/>); null: none.
+    /// </summary>
+    public IReadOnlyList<Anomaly.Core.Tg.BoilRule> BoilRules { get; init; }
+
+    /// <summary>
+    /// DV810: the config file's <c>BOIL_VESSEL</c> lines (a cup type path, its subtypes included), which replace the built-in cups
+    /// that boil open (<see cref="Anomaly.Core.Tg.BoilTable.DefaultVessels"/>); null: none.
+    /// </summary>
+    public IReadOnlyList<Type> BoilVessels { get; init; }
 
     public const float DefaultSpreadScale = 0.5f;
 
@@ -352,7 +365,7 @@ public sealed class ServerConfig
     /// <summary>The largest <see cref="MoveSpeedScale"/> (the locomotion seam's: <c>LocomotionSeam.SetSpeedScale</c> takes a positive number up to 4).</summary>
     public const float MaxMoveSpeedScale = 4f;
 
-    /// <summary>Unknown keys of the config file, skipped (tg logs them and carries on).</summary>
+    /// <summary>Unknown keys of the config file and refused entries of its repeatable keys, skipped (tg logs them and carries on).</summary>
     public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
 
     /// <summary>The usage text.</summary>
@@ -497,6 +510,7 @@ public sealed class ServerConfig
         error = null;
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         var warnings = new List<string>();
+        var repeated = Repeatable.ToDictionary(key => key, _ => new List<(string Value, string Where)>(), StringComparer.Ordinal);
 
         // --config first: it names the file the rest of the command line overrides.
         string configFile = DefaultConfigFile;
@@ -515,7 +529,7 @@ public sealed class ServerConfig
 
         string text = readFile?.Invoke(configFile);
         if (text == null && explicitConfig) { error = $"config file '{configFile}' not found"; return null; }
-        if (text != null && !ReadFile(text, configFile, values, warnings, out error)) return null;
+        if (text != null && !ReadFile(text, configFile, values, repeated, warnings, out error)) return null;
 
         for (int i = 0; i < args.Count; i++)
         {
@@ -539,7 +553,7 @@ public sealed class ServerConfig
             values[entry.Key] = inline;
         }
 
-        return Build(values, configFile, warnings, randomSeed, out error);
+        return Build(values, repeated, configFile, warnings, randomSeed, out error);
     }
 
     // "--name value" or "--name=value" (name normalized: lower case, '-' as '_').
@@ -560,8 +574,12 @@ public sealed class ServerConfig
         return true;
     }
 
+    // DV810, DV811: the config file's keys that may appear on many lines, each line one entry.
+    private static readonly string[] Repeatable = ["boil_rule", "boil_vessel"];
+
     // tg's LoadEntries: "#" comments, KEY value (the key case-insensitive, the value after the first space), a bare KEY a flag.
-    private static bool ReadFile(string text, string file, Dictionary<string, string> values, List<string> warnings, out string error)
+    private static bool ReadFile(string text, string file, Dictionary<string, string> values, Dictionary<string, List<(string Value, string Where)>> repeated,
+        List<string> warnings, out string error)
     {
         error = null;
         string[] lines = text.Split('\n');
@@ -572,6 +590,11 @@ public sealed class ServerConfig
             int space = line.IndexOfAny(new[] { ' ', '\t' });
             string key = (space < 0 ? line : line.Substring(0, space)).ToLowerInvariant();
             string value = space < 0 ? null : line.Substring(space + 1).Trim();
+            if (repeated.TryGetValue(key, out var entries))
+            {
+                entries.Add((value ?? "", $"{file}:{n + 1}"));
+                continue;
+            }
             if (!Keys.TryGetValue(key, out var entry) || key == "no_console" || key == "no_dev_commands" || key == "no_lobby" || key == "no_station_traits" || key == "no_real_date" || key == "boot")
             {
                 warnings.Add($"{file}:{n + 1}: unknown setting '{key}' (skipped)");
@@ -603,7 +626,8 @@ public sealed class ServerConfig
         }
     }
 
-    private static ServerConfig Build(Dictionary<string, string> values, string configFile, List<string> warnings, Func<ulong> randomSeed, out string error)
+    private static ServerConfig Build(Dictionary<string, string> values, Dictionary<string, List<(string Value, string Where)>> repeated, string configFile,
+        List<string> warnings, Func<ulong> randomSeed, out string error)
     {
         error = null;
         var d = new ServerConfig();
@@ -766,6 +790,8 @@ public sealed class ServerConfig
             MoveSpeedScale = scale,
             WallHeight = wallHeight,
             SpreadScale = spreadScale,
+            BoilRules = Entries<Anomaly.Core.Tg.BoilRule>(repeated["boil_rule"], "BOIL_RULE", Anomaly.Core.Tg.BoilRule.Parse, warnings),
+            BoilVessels = Entries<Type>(repeated["boil_vessel"], "BOIL_VESSEL", Anomaly.Core.Tg.BoilTable.ParseVessel, warnings),
             RunDelay = runDelay,
             WalkDelay = walkDelay,
             DevCommands = devCommands,
@@ -822,6 +848,23 @@ public sealed class ServerConfig
         }
         value = v;
         return true;
+    }
+
+    private delegate T ParseEntry<T>(string text, out string error);
+
+    // A repeatable key's lines, each read by parse; a line it refuses is a warning and is skipped. Null (the built-in list) when
+    // no line was read.
+    private static IReadOnlyList<T> Entries<T>(List<(string Value, string Where)> lines, string key, ParseEntry<T> parse, List<string> warnings) where T : class
+    {
+        var read = new List<T>();
+        foreach (var (value, where) in lines)
+        {
+            if (parse(value, out string why) is { } entry)
+                read.Add(entry);
+            else
+                warnings.Add($"{where}: {key} {why} (skipped)");
+        }
+        return read.Count > 0 ? read : null;
     }
 
     private static bool Flag(Dictionary<string, string> values, string key) => values.TryGetValue(key, out string v) && v == "1";

@@ -348,6 +348,7 @@ public sealed partial class ServerHost : IClientHost, IDisposable
             ClientSeam.SetHost(world, this);
             LevelHeight.Of(world).Set(_config.WallHeight); // the owner (2026-11-20): the one wall height, the clients' too (MapGrid, protocol 91)
             ShotSpread.Of(world).Set(_config.SpreadScale); // DV96: the share of tg's spread aimed shots keep
+            BoilTable.Of(world).Set(_config.BoilRules, _config.BoilVessels); // DV810, DV811: what boils off, before any cup initializes
             if (!_replay)
                 PresentationSinks.Of(world).Messages = new ChatRouter(this);
             _sounds?.Attach(world); // version 13: tg's SEND_SOUND for the sessions (a replay has no transport, so no feed)
