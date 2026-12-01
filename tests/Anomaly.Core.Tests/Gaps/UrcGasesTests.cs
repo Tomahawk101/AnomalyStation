@@ -283,6 +283,24 @@ public class UrcGasesTests
     }
 
     [Fact]
+    public void C15_a_corpse_in_chlorine_absorbs_none()
+    {
+        var r = Room();
+        r.In(() =>
+        {
+            var h = Human();
+            Waiting.NoSleep(h.death());
+            Assert.Equal(DEAD, h.stat);
+            SetKpa(typeof(datum_gas_chlorine), 0.5f);
+            float before = Moles(typeof(datum_gas_chlorine));
+            h.Life(2);
+            Assert.Equal(0, Chlorine(h), 4);
+            Assert.Equal(before, Moles(typeof(datum_gas_chlorine)), 0.00001f);
+        });
+        r.AssertNoRuntimes();
+    }
+
+    [Fact]
     public void C12_under_the_threshold_neither_breath_nor_skin_takes_any()
     {
         var r = Room();

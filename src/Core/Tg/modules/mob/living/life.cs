@@ -84,7 +84,7 @@ public partial class mob_living : mob
             datum_gas_mixture environment = Waiting.NoSleep(loc.return_air()) as datum_gas_mixture;
             if (Dm.truthy(environment))
                 Waiting.NoSleep(handle_environment(environment, seconds_per_tick));
-            if (this is mob_living_carbon carbon && Dm.truthy(environment)) Waiting.NoSleep(UrcGases.Contact(carbon, environment, seconds_per_tick)); // DEVIATION(DV843): chlorine and fluorine enter through bare skin
+            if (this is mob_living_carbon carbon && stat != DEAD && Dm.truthy(environment)) Waiting.NoSleep(UrcGases.Contact(carbon, environment, seconds_per_tick)); // DEVIATION(DV843): chlorine and fluorine enter a living body through bare skin
 
             Waiting.NoSleep(handle_gravity(seconds_per_tick));
         }
