@@ -223,10 +223,10 @@ public class PuddleVomitTests
         var (r, bob) = Room(5108);
         r.In(() =>
         {
-            Swallow(bob, typeof(datum_reagent_consumable_flour), 10);
+            Swallow(bob, typeof(datum_reagent_space_cleaner), 10);
             Vomit(bob);
-            _output.WriteLine($"V8: puddle flour {PuddleAt(Tile(X), typeof(datum_reagent_consumable_flour))}");
-            Assert.Equal(10, PuddleAt(Tile(X), typeof(datum_reagent_consumable_flour)), 0.01f); // 1 u purged, 9 u cleared (DV814)
+            _output.WriteLine($"V8: puddle space cleaner {PuddleAt(Tile(X), typeof(datum_reagent_space_cleaner))}");
+            Assert.Equal(10, PuddleAt(Tile(X), typeof(datum_reagent_space_cleaner)), 0.01f); // 1 u purged, 9 u cleared (DV814); a splash would wash with it
         });
         r.AssertNoRuntimes();
     }

@@ -205,9 +205,10 @@ public class FloorPuddleGameplayTests
         Assert.Equal(0, w.World.RuntimeErrorCount);
     }
 
-    // DV828: below tg's 3 u, uranium makes no glowing goo, so all of it stays in the puddle and can be scooped back.
+    // DV830: 2 u of uranium in water makes a glowing goo of exactly 2 u (below tg's 3 u threshold) and the water stays as a
+    // puddle; an empty beaker scoops each back whole.
     [Fact]
-    public void G1_uranium_below_tgs_goo_threshold_stays_in_the_puddle_and_scoops_back()
+    public void G1_uranium_in_water_lands_as_two_units_of_goo_and_a_water_puddle_that_each_scoop_back()
     {
         var b = Bench.Start(8281);
         using var w = b.World;
@@ -215,24 +216,36 @@ public class FloorPuddleGameplayTests
         b.Splash();
         var puddle = b.Puddle();
         Assert.NotNull(puddle);
-        float held;
+        obj_effect_decal_cleanable_greenglow goo;
+        float water;
         using (w.World.Enter())
         {
-            held = Holder(puddle).total_volume;
-            _output.WriteLine($"G1: puddle {Units<datum_reagent_uranium>(puddle)} u uranium, {Units<datum_reagent_water>(puddle)} u water");
-            Assert.Equal(2, Units<datum_reagent_uranium>(puddle), 4);
-            Assert.InRange(Units<datum_reagent_water>(puddle), 6, 8); // it has begun to dry (DV805: 1.5 s a unit)
-            Assert.Empty(Dm.each<obj_effect_decal_cleanable_greenglow>());
+            goo = Assert.Single(Dm.each<obj_effect_decal_cleanable_greenglow>(b.Floor.contents));
+            water = Units<datum_reagent_water>(puddle);
+            _output.WriteLine($"G1: goo {Units<datum_reagent_uranium>(goo)} u uranium; puddle {Units<datum_reagent_uranium>(puddle)} u uranium, {water} u water");
+            Assert.Equal(2, Units<datum_reagent_uranium>(goo), 4);
+            Assert.Equal(0, Units<datum_reagent_uranium>(puddle));
+            Assert.InRange(water, 6, 8); // it has begun to dry (DV805: 1.5 s a unit)
             b.Me.set_combat_mode(Dm.FALSE);
         }
-        var empty = b.Beaker();
+        var forGoo = b.Beaker();
+        Assert.True(b.Player.Session.Click(new ClickTarget(TargetKind.Entity, goo.dm_id, 0, 0, 0, 16, 16), ClickButton.Left, ClickModifiers.None));
+        w.Run(Second);
+        using (w.World.Enter())
+        {
+            _output.WriteLine($"G1: scooped {Units<datum_reagent_uranium>(forGoo)} u uranium from the goo; goo gone {QDELETED(goo)}");
+            Assert.Equal(2, Units<datum_reagent_uranium>(forGoo), 4);
+            Assert.True(QDELETED(goo));
+            water = Units<datum_reagent_water>(puddle);
+        }
+        var forPuddle = b.Beaker();
         Assert.True(b.Player.Session.Click(new ClickTarget(TargetKind.Entity, puddle.dm_id, 0, 0, 0, 16, 16), ClickButton.Left, ClickModifiers.None));
         w.Run(Second);
         using (w.World.Enter())
         {
-            _output.WriteLine($"G1: scooped {Holder(empty).total_volume} u of the puddle's {held} u");
-            Assert.Equal(2, Units<datum_reagent_uranium>(empty), 4);
-            Assert.Equal(held, Holder(empty).total_volume, 1);
+            _output.WriteLine($"G1: scooped {Units<datum_reagent_water>(forPuddle)} u water of the puddle's {water} u");
+            Assert.Equal(0, Units<datum_reagent_uranium>(forPuddle));
+            Assert.Equal(water, Units<datum_reagent_water>(forPuddle), 1);
         }
         Assert.Equal(0, w.World.RuntimeErrorCount);
     }
