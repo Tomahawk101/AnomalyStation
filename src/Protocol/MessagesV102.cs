@@ -1,6 +1,6 @@
 namespace Anomaly.Protocol;
 
-// Protocol version 102 (docs/ai/specs/protocol.md section 105; the codec: Codec.V102.cs).
+// Protocol version 102, a private build's (DEVIATION(DV820), docs/ai/DEVIATIONS.md; the codec: Codec.V102.cs).
 // - MapGrid ends with the level spacing after the wall height: the distance from one level's floor to the next, which a storey option sets above
 //   the room's height (DEVIATION(DV820)), so the client draws the deck between a room's ceiling and the floor above.
 

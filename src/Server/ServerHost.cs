@@ -144,11 +144,10 @@ public sealed partial class ServerHost : IClientHost, IDisposable
         string net = transport != null ? "" : (_replay ? " replay" : " no-network");
         _out.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"Anomaly.Server: seed={config.Seed} ticks={ticks} fps={World.Fps} mode={(config.Realtime ? "realtime" : "fast-forward")} world={world} smoke={config.SmokeActors} speed-scale={config.MoveSpeedScale:0.###} dev-commands={(config.DevCommandsEnabled ? "on" : "off")}{(config.ClientConsole ? " client-console=on" : "")}{net}"));
-        if (config.LevelSpacing is float spacing) // DEVIATION(DV820): the storey option's heights, in place of wall_height
-        {
-            _out.WriteLine(Anomaly.Protocol.Storeys.Line(config.Storey, config.WallHeight, spacing));
+        // DEVIATION(DV820): the heights the world is built with, the storey option's in place of wall_height (with off, the wall height twice)
+        _out.WriteLine(Anomaly.Protocol.Storeys.Line(config.Storey, config.WallHeight, config.LevelSpacing ?? config.WallHeight));
+        if (config.LevelSpacing != null)
             _out.WriteLine($"storey {config.Storey}: the wall_height setting is not used");
-        }
         OpenAdmin(); // M10 slice I: the database and tg's admin files, before the boot reads them
         World = CreateWorld();
         Metrics = new ServerMetrics(metricsCsv); // after the boot, so that the first tick's counters are the tick's own

@@ -187,8 +187,7 @@ public partial class GameScene : Node3D
         int spacingMm = _feed.Map?.LevelSpacingMillimetres ?? MapGrid.MinWallHeightMillimetres;
         if (!WorldScale.SetLevelSpacing(spacingMm / 1000f))
             GD.PrintErr($"[anomaly] the server's level spacing {spacingMm} mm is under the wall height or over {WorldScale.MaxWallHeight} m: keeping {WorldScale.LevelSpacing} m");
-        if (WorldScale.HasDeck)
-            GD.Print("[anomaly] " + Storeys.Line(Storeys.NameOf((int)MathF.Round(WorldScale.WallHeight * 1000f), spacingMm), WorldScale.WallHeight, WorldScale.LevelSpacing));
+        GD.Print("[anomaly] " + Storeys.Line(Storeys.NameOf((int)MathF.Round(WorldScale.WallHeight * 1000f), spacingMm), WorldScale.WallHeight, WorldScale.LevelSpacing));
         // D120: the standing eye (read by the camera layer every frame; set once here like the wall height).
         if (!WorldScale.SetEyeHeight(args.EyeHeight ?? _options.EyeHeight))
             GD.PrintErr($"[anomaly] eye height {args.EyeHeight ?? _options.EyeHeight} m is outside {WorldScale.MinEyeHeight} to {WorldScale.MaxEyeHeight}: keeping {WorldScale.EyeHeight} m");
