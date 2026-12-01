@@ -10,7 +10,8 @@ namespace Anomaly.Server.Tests.Integration;
 /// <summary>
 /// DV801 through a real server: one player splashes two beakers onto the same floor tile and the liquids react in the puddle
 /// with tg's own recipes. Vodka on orange juice makes a screwdriver a syringe draws back (drinks_alcoholic.dm:80); water on
-/// potassium explodes (pyrotechnics.dm:165); electrolysis' oxygen leaves the puddle as gas (others.dm:707).
+/// potassium explodes (pyrotechnics.dm:165); electrolysis' oxygen leaves the puddle as gas (others.dm:707), and so does its
+/// hydrogen (DV811).
 /// </summary>
 public class ReactingPuddleGameplayTests
 {
@@ -18,6 +19,18 @@ public class ReactingPuddleGameplayTests
 
     private static datum_reagents Holder(atom a) => (datum_reagents)a.reagents;
     private static float Units<T>(atom a) where T : datum_reagent => Dm.num(Holder(a).get_reagent_amount(typeof(T)));
+
+    // The moles of a gas in the air around the bench's floor tile.
+    private static float GasAround<T>(turf floor) where T : datum_gas
+    {
+        float total = 0;
+        int fx = (int)floor.x, fy = (int)floor.y;
+        for (int x = fx - 5; x <= fx + 5; x++)
+            for (int y = fy - 5; y <= fy + 5; y++)
+                if (Builtins.locate(x, y, floor.z) is turf_open { air: datum_gas_mixture air })
+                    total += Dm.num(air.moles[typeof(T)]);
+        return total;
+    }
 
     [Fact]
     public void Vodka_splashed_on_orange_juice_makes_a_screwdriver_puddle_a_syringe_reads_back()
@@ -84,13 +97,22 @@ public class ReactingPuddleGameplayTests
         Assert.NotNull(puddle);
         // Electrolysis: 1 liquid electricity and 5 water make 2.5 oxygen and 5 hydrogen. The electricity is added directly, as
         // anything reaching the puddle unreacted would be.
+        float oxygen, hydrogen;
         using (w.World.Enter())
+        {
+            oxygen = GasAround<datum_gas_oxygen>(b.Floor);
+            hydrogen = GasAround<datum_gas_hydrogen>(b.Floor);
             Waiting.NoSleep(Holder(puddle).add_reagent(typeof(datum_reagent_consumable_liquidelectricity), 2));
+        }
         w.Run(3 * Second);
         using (w.World.Enter())
         {
-            Assert.True(Units<datum_reagent_hydrogen>(puddle) > 0, "the hydrogen stays as liquid");
+            Assert.Equal(0, Units<datum_reagent_hydrogen>(puddle));
             Assert.Equal(0, Units<datum_reagent_oxygen>(puddle));
+            // DEVIATION(DV811): the hydrogen leaves as gas too, at 1/20 mol a unit as the oxygen does: twice the oxygen's moles.
+            float madeOxygen = GasAround<datum_gas_oxygen>(b.Floor) - oxygen, madeHydrogen = GasAround<datum_gas_hydrogen>(b.Floor) - hydrogen;
+            Assert.True(madeOxygen > 0, "the oxygen left as gas");
+            Assert.Equal(2 * madeOxygen, madeHydrogen, 0.01f);
         }
         Assert.Equal(0, w.World.RuntimeErrorCount);
     }
