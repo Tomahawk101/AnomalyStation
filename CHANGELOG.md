@@ -44,6 +44,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - Strong drinks, plasma and fuel now burn when lit, spilled or in an open glass, heating the air by the fuel they burn; water puts them out.
 - Spilled welding fuel and oil keep every drop in their pool and burn it off over time, heating the room; water and extinguishers put it out.
 - Spilled reagents vanish from a puddle only when their floor effect really happened, for that amount; blood dries slowly by size.
+- Spilled ants, flour, salt, dirt, glitter, confetti, uranium and waste land as their own piles holding exactly what was spilled.
 - MetaStation's janitor closet has a floor drain: crowbar the cart on its grate to empty the mop bucket without a mess.
 
 ### Changed

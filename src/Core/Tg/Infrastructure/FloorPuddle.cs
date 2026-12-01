@@ -229,6 +229,7 @@ public static class FloorPuddle
         // DEVIATION(DV828): only the units tg's tile effect turned into something else leave the landing.
         foreach (var (type, units) in spent ?? [])
             await source.remove_reagent(type, min(units, Dm.num(source.get_reagent_amount(type))));
+        await ToSolidDecals(source, floor);
         if (source.total_volume <= 0)
             return true;
         var puddle = On(floor) ?? Dm.@new<obj_effect_decal_cleanable_mixed_spill>(floor);
@@ -246,6 +247,22 @@ public static class FloorPuddle
             await puddle.update_puddle();
         }
         return true;
+    }
+
+    /// <summary>
+    /// DV830: every solid of <paramref name="source"/> with a decal of its own (<see cref="UrcSolids.DecalFor"/>) leaves it for
+    /// that decal on <paramref name="floor"/>, whole: what landed without tg's exposure (a vomit, a thrown spill's remainder, rot,
+    /// foam) and what a puddle's reaction made.
+    /// </summary>
+    internal static async DmTask ToSolidDecals(datum_reagents source, turf floor)
+    {
+        // DEVIATION(DV830): a solid with its own decal lands in that decal, never in the puddle.
+        foreach (var solid in Dm.each_cast<datum_reagent>(source.reagent_list).Where(r => UrcSolids.DecalFor(r) != null).ToArray())
+        {
+            float units = Dm.num(solid.volume);
+            await UrcSolids.Receive(floor, solid, units);
+            await source.remove_reagent(solid.type, units);
+        }
     }
 
     /// <summary>
@@ -471,6 +488,7 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
                 await pool.expose(floor, TOUCH, r_to_expose: Dm.list(Dm.kv(product, volume)));
                 await pool.remove_reagent(product.type, volume);
             }
+            await FloorPuddle.ToSolidDecals(pool, floor);
             // DEVIATION(DV811): a reaction product that boils off a floor leaves the puddle as its gas.
             FloorPuddle.Boil(pool, this, onFloor: true);
         }

@@ -363,22 +363,10 @@ public partial class datum_reagent_toxin_acid_industrial_waste : datum_reagent_t
     // tg: code/modules/reagents/chemistry/reagents/toxin_reagents.dm:1698
     public override async DmTask<object> expose_turf(turf exposed_turf = null, object reac_volume = null)
     {
-        obj_effect_decal_cleanable_greenglow_waste goo = exposed_turf.spawn_unique_cleanable(typeof(obj_effect_decal_cleanable_greenglow_waste)) as obj_effect_decal_cleanable_greenglow_waste; //Following similar logic to how ants spawn their cleanables.
-        if (QDELETED(goo))
-            return null;
-        FloorPuddle.NoteSpent(this, Dm.num(reac_volume)); // DEVIATION(DV828): its goo
-
-        goo.decal_reagent = type;
-        float rounded_volume = Dm.round(Dm.num(reac_volume), 1);
-        goo.reagent_amount = rounded_volume;
-
-        if (Dm.truthy(await goo.lazy_init_reagents()))
-            ((datum_reagents)goo.reagents).maximum_volume = min(Dm.num(((datum_reagents)goo.reagents).maximum_volume) + rounded_volume, 300);
+        // DEVIATION(DV830): the decal holds exactly what was spilled, at any amount; it starts dissolving at 10 u (UrcSolids.Receive).
+        var goo = await UrcSolids.Receive(exposed_turf, this, Dm.num(reac_volume));
         if (Dm.truthy(((datum_reagents)goo.reagents).has_reagent(type, WASTE_REACTION_THRESHOLD)))
-        {
-            goo.pre_dissolve();
             return null; // Otherwise there's too little waste to do anything.
-        }
         return await base.expose_turf(exposed_turf, reac_volume);
     }
 

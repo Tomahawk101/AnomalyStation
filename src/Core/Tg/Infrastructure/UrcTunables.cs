@@ -61,6 +61,7 @@ public static class UrcTunables
     public static readonly Entry BurnEnergyOil = Add("burn.energy.oil", 33.3f, 0, 100, "kJ/u", "oil's energy per unit");
     public static readonly Entry BurnEnergyPyrosium = Add("burn.energy.pyrosium", 19.1f, 0, 100, "kJ/u", "pyrosium's energy per unit (ethanol's, a placeholder)");
     public static readonly Entry BloodDryUnitsPerSecond = Add("blood.dry_units_per_second", 0.017f, 0, 1, "u/s", "units a blood splatter loses each second as it dries");
+    public static readonly Entry SaltTrampleUnits = Add("salt.trample_units", 0.34f, 0, 10, "u", "salt one running step removes from a salt pile");
 
     /// <summary>The entry named <paramref name="name"/>, or null.</summary>
     public static Entry Find(string name) => Entries.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));

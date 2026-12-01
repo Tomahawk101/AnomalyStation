@@ -508,10 +508,9 @@ public partial class datum_reagent_consumable_salt : datum_reagent_consumable
     public override async DmTask<object> expose_turf(turf exposed_turf = null, object reac_volume = null)
     {
         object dot = await base.expose_turf(exposed_turf, reac_volume);
-        if (!istype(exposed_turf, typeof(turf)) || (Dm.num(reac_volume) < 1))
+        if (!istype(exposed_turf, typeof(turf)))
             return dot;
-        exposed_turf.spawn_unique_cleanable(typeof(obj_effect_decal_cleanable_food_salt));
-        FloorPuddle.NoteSpent(this, Dm.num(reac_volume)); // DEVIATION(DV828): its salt pile
+        await UrcSolids.Receive(exposed_turf, this, Dm.num(reac_volume)); // DEVIATION(DV830): the decal holds exactly what was spilled, at any amount
         return dot;
     }
 
@@ -765,12 +764,7 @@ public partial class datum_reagent_consumable_flour : datum_reagent_consumable
         if (isspaceturf(exposed_turf))
             return dot;
 
-        obj_effect_decal_cleanable_food_flour flour_decal = exposed_turf.spawn_unique_cleanable(typeof(obj_effect_decal_cleanable_food_flour)) as obj_effect_decal_cleanable_food_flour;
-        if (flour_decal != null)
-        {
-            await flour_decal.init_reagents(typeof(datum_reagent_consumable_flour), reac_volume);
-            FloorPuddle.NoteSpent(this, Dm.num(reac_volume)); // DEVIATION(DV828): its flour decal
-        }
+        await UrcSolids.Receive(exposed_turf, this, Dm.num(reac_volume)); // DEVIATION(DV830): the decal holds exactly what was spilled, at any amount
         return dot;
     }
 }

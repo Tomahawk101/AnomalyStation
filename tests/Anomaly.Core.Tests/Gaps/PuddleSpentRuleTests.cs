@@ -84,39 +84,40 @@ public class PuddleSpentRuleTests
         Assert.Equal(units, Puddled(reagent), 4);
     }
 
+    /// <summary>
+    /// Splashes <paramref name="units"/> of <paramref name="reagent"/> and checks that all of it went to its own decal
+    /// <typeparamref name="T"/> (DV830), none to the puddle.
+    /// </summary>
+    private void PiledBelowThreshold<T>(string row, Type reagent, float units) where T : atom
+    {
+        Splash((reagent, units));
+        float piled = On<T>() is { } decal ? Dm.num(Holder(decal).get_reagent_amount(reagent)) : 0;
+        _output.WriteLine($"{row}: {units} u {reagent.Name}: {typeof(T).Name} {piled} u, puddle {Puddled(reagent)} u");
+        Assert.Equal(units, piled, 4);
+        Assert.Null(FloorPuddle.On(Floor()));
+    }
+
     [Fact]
-    public void S1_five_units_of_ants_stay_liquid_and_make_no_pile()
+    public void S1_five_units_of_ants_make_a_pile_of_five()
     {
         var r = Room(8281);
-        r.In(() =>
-        {
-            KeptBelowThreshold("S1", typeof(datum_reagent_ants), 5);
-            Assert.Null(On<obj_effect_decal_cleanable_ants>());
-        });
+        r.In(() => PiledBelowThreshold<obj_effect_decal_cleanable_ants>("S1", typeof(datum_reagent_ants), 5));
         r.AssertNoRuntimes();
     }
 
     [Fact]
-    public void S2_two_units_of_uranium_stay_liquid_and_make_no_goo()
+    public void S2_two_units_of_uranium_make_goo_of_two()
     {
         var r = Room(8282);
-        r.In(() =>
-        {
-            KeptBelowThreshold("S2", typeof(datum_reagent_uranium), 2);
-            Assert.Null(On<obj_effect_decal_cleanable_greenglow>());
-        });
+        r.In(() => PiledBelowThreshold<obj_effect_decal_cleanable_greenglow>("S2", typeof(datum_reagent_uranium), 2));
         r.AssertNoRuntimes();
     }
 
     [Fact]
-    public void S3_half_a_unit_of_salt_stays_liquid_and_makes_no_pile()
+    public void S3_half_a_unit_of_salt_makes_a_pile_of_half_a_unit()
     {
         var r = Room(8283);
-        r.In(() =>
-        {
-            KeptBelowThreshold("S3", typeof(datum_reagent_consumable_salt), 0.5f);
-            Assert.Null(On<obj_effect_decal_cleanable_food_salt>());
-        });
+        r.In(() => PiledBelowThreshold<obj_effect_decal_cleanable_food_salt>("S3", typeof(datum_reagent_consumable_salt), 0.5f));
         r.AssertNoRuntimes();
     }
 
@@ -310,7 +311,7 @@ public class PuddleSpentRuleTests
     }
 
     [Fact]
-    public void S14_the_floor_share_of_ants_thrown_at_a_person_is_below_tgs_pile_and_stays_liquid()
+    public void S14_the_floor_share_of_ants_thrown_at_a_person_goes_to_a_pile()
     {
         var r = Room(8295);
         r.In(() =>
@@ -319,11 +320,12 @@ public class PuddleSpentRuleTests
             var beaker = Beaker(Floor(X + 2), (typeof(datum_reagent_ants), 20));
             Waiting.NoSleep(beaker.splash_reagents(person, null, was_thrown: TRUE));
             float soaked = Dm.num(Holder(person).get_reagent_amount(typeof(datum_reagent_ants))), puddled = Puddled(typeof(datum_reagent_ants));
-            // splash_multiplier is 0.5 to 1 (reagent_containers.dm:209), so the floor's share is at most 10 u: never over tg's 10
-            _output.WriteLine($"S14: soaked into the person {soaked} u, puddle {puddled} u, ant piles {Dm.each<obj_effect_decal_cleanable_ants>().Count()}");
-            Assert.Empty(Dm.each<obj_effect_decal_cleanable_ants>());
+            float piled = Dm.each<obj_effect_decal_cleanable_ants>().Sum(p => Dm.num(Holder(p).get_reagent_amount(typeof(datum_reagent_ants))));
+            _output.WriteLine($"S14: soaked into the person {soaked} u, puddle {puddled} u, ant piles {Dm.each<obj_effect_decal_cleanable_ants>().Count()} holding {piled} u");
+            Assert.Single(Dm.each<obj_effect_decal_cleanable_ants>());
+            Assert.Equal(0, puddled);
             Assert.Equal(0, Holder(beaker).total_volume);
-            Assert.Equal(20, soaked + puddled, 4);
+            Assert.Equal(20, soaked + piled, 4);
         });
         r.AssertNoRuntimes();
     }

@@ -1485,8 +1485,7 @@ public partial class datum_reagent_carbon : datum_reagent
         if (isspaceturf(exposed_turf))
             return dot;
 
-        exposed_turf.spawn_unique_cleanable(typeof(obj_effect_decal_cleanable_dirt));
-        FloorPuddle.NoteSpent(this, Dm.num(reac_volume)); // DEVIATION(DV828): its dirt
+        await UrcSolids.Receive(exposed_turf, this, Dm.num(reac_volume)); // DEVIATION(DV830): the decal holds exactly what was spilled, at any amount
         return dot;
     }
 }
@@ -1629,23 +1628,10 @@ public partial class datum_reagent_uranium : datum_reagent
     public override async DmTask<object> expose_turf(turf exposed_turf = null, object reac_volume = null)
     {
         object dot = await base.expose_turf(exposed_turf, reac_volume);
-        if ((Dm.num(reac_volume) < 3) || isspaceturf(exposed_turf))
+        if (isspaceturf(exposed_turf))
             return dot;
 
-        var glow = exposed_turf.spawn_unique_cleanable(typeof(obj_effect_decal_cleanable_greenglow)) as obj_effect_decal_cleanable_greenglow;
-        if (QDELETED(glow))
-            return dot;
-        FloorPuddle.NoteSpent(this, Dm.num(reac_volume)); // DEVIATION(DV828): its glowing goo
-
-        glow.decal_reagent = type;
-        float rounded_volume = round(Dm.num(reac_volume), 1);
-        glow.reagent_amount = rounded_volume;
-        if (Dm.truthy(await glow.lazy_init_reagents())) // Decal already has reagents inited, add instead
-        {
-            var glow_reagents = (datum_reagents)glow.reagents;
-            glow_reagents.maximum_volume = min(glow_reagents.maximum_volume + rounded_volume, 300); // Increase reagent holder volume up to a max of 300
-            await glow_reagents.add_reagent(type, rounded_volume);
-        }
+        await UrcSolids.Receive(exposed_turf, this, Dm.num(reac_volume)); // DEVIATION(DV830): the decal holds exactly what was spilled, at any amount
         return dot;
     }
 }
@@ -2321,8 +2307,7 @@ public partial class datum_reagent_glitter : datum_reagent
 
         if (!istype(exposed_turf, typeof(turf)))
             return dot;
-        exposed_turf.spawn_glitter(((DmList)data)["colors"] as DmList);
-        FloorPuddle.NoteSpent(this, Dm.num(reac_volume)); // DEVIATION(DV828): its glitter
+        await UrcSolids.Receive(exposed_turf, this, Dm.num(reac_volume)); // DEVIATION(DV830): the decal holds exactly what was spilled, at any amount
         return dot;
     }
 
@@ -2386,8 +2371,7 @@ public partial class datum_reagent_confetti : datum_reagent
         object dot = await base.expose_turf(exposed_turf, reac_volume);
         if (!istype(exposed_turf, typeof(turf)))
             return dot;
-        exposed_turf.spawn_unique_cleanable(typeof(obj_effect_decal_cleanable_confetti));
-        FloorPuddle.NoteSpent(this, Dm.num(reac_volume)); // DEVIATION(DV828): its confetti
+        await UrcSolids.Receive(exposed_turf, this, Dm.num(reac_volume)); // DEVIATION(DV830): the decal holds exactly what was spilled, at any amount
         return dot;
     }
 }
@@ -2751,24 +2735,8 @@ public partial class datum_reagent_ants : datum_reagent
         object dot = await base.expose_turf(exposed_turf, reac_volume);
         if (!istype(exposed_turf, typeof(turf))) // Is the turf valid
             return dot;
-        if ((Dm.num(reac_volume) <= 10)) // Makes sure people don't duplicate ants.
-            return dot;
 
-        var pests = exposed_turf.spawn_unique_cleanable(ants_decal) as obj_effect_decal_cleanable_ants;
-        if (QDELETED(pests))
-            return dot;
-        FloorPuddle.NoteSpent(this, Dm.num(reac_volume)); // DEVIATION(DV828): its ant pile
-
-        pests.decal_reagent = type;
-        float rounded_volume = round(Dm.num(reac_volume), 1);
-        pests.reagent_amount = rounded_volume;
-        if (Dm.truthy(await pests.lazy_init_reagents())) // Decal already has reagents inited, add instead
-        {
-            var pests_reagents = (datum_reagents)pests.reagents;
-            pests_reagents.maximum_volume = min(pests_reagents.maximum_volume + rounded_volume, 300); // Increase reagent holder volume up to a max of 300
-            await pests_reagents.add_reagent(type, rounded_volume);
-        }
-        await pests.update_ant_damage();
+        await UrcSolids.Receive(exposed_turf, this, Dm.num(reac_volume)); // DEVIATION(DV830): the decal holds exactly what was spilled, at any amount
         return dot;
     }
 }

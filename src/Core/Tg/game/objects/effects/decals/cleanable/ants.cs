@@ -89,7 +89,22 @@ public partial class obj_effect_decal_cleanable_ants : obj_effect_decal_cleanabl
     // tg: code/game/objects/effects/decals/cleanable/ants.dm:74
     public override async DmTask<object> fire_act(object exposed_temperature = null, object exposed_volume = null)
     {
-        Dm.@new<obj_effect_decal_cleanable_ants_fire>(loc);
+        // DEVIATION(DV830): fire turns the pile into fire ants of the same amount
+        var pile = (datum_reagents)await lazy_init_reagents();
+        if (pile != null && loc is turf tile)
+        {
+            float units = Dm.num(pile.get_reagent_amount(typeof(datum_reagent_ants)));
+            await pile.remove_reagent(typeof(datum_reagent_ants), units);
+            var fire = await UrcSolids.Receive(tile, typeof(obj_effect_decal_cleanable_ants_fire), typeof(datum_reagent_ants_fire), units, temperature: pile.chem_temp);
+            if (pile.total_volume > 0)
+            {
+                var into = (datum_reagents)fire.reagents;
+                into.maximum_volume += pile.total_volume + CHEMICAL_VOLUME_ROUNDING;
+                await pile.trans_to(into, pile.total_volume);
+            }
+        }
+        else
+            Dm.@new<obj_effect_decal_cleanable_ants_fire>(loc);
         qdel(this);
         return null;
     }

@@ -119,7 +119,9 @@ public class FloorPuddleGameplayTests
             Assert.Equal(0, Holder(first).total_volume);
             Assert.Equal(18, Units<datum_reagent_consumable_orangejuice>(puddle));
             Assert.Equal(0, Units<datum_reagent_consumable_flour>(puddle)); // spent by its own tile effect
-            Assert.Single(Dm.each<obj_effect_decal_cleanable_food_flour>(b.Floor.contents));
+            var patch = Assert.Single(Dm.each<obj_effect_decal_cleanable_food_flour>(b.Floor.contents));
+            _output.WriteLine($"flour patch: {Units<datum_reagent_consumable_flour>(patch)} u of the 5 u splashed");
+            Assert.Equal(5, Units<datum_reagent_consumable_flour>(patch), 4); // DV830: the patch holds exactly what was splashed
         }
         Assert.True(b.Player.Session.Replica.TryGet(puddle.dm_id, out _), "the puddle reached the client");
 
@@ -257,6 +259,35 @@ public class FloorPuddleGameplayTests
             Assert.Equal(10, Units<datum_reagent_consumable_flour>(puddle), 4);
             Assert.InRange(Units<datum_reagent_water>(puddle), 8, 10); // it has begun to dry (DV805)
             Assert.Empty(Dm.each<obj_effect_decal_cleanable_food_flour>());
+        }
+        Assert.Equal(0, w.World.RuntimeErrorCount);
+    }
+
+    // DV830 (PF2 G1): splashed ants make one pile holding exactly what was splashed, and an empty beaker scoops all of it back.
+    [Fact]
+    public void Splashed_ants_make_one_pile_of_exactly_the_splash_that_a_beaker_scoops_back()
+    {
+        var b = Bench.Start(8301);
+        using var w = b.World;
+        b.Beaker((typeof(datum_reagent_ants), 20));
+        b.Splash();
+        obj_effect_decal_cleanable_ants pile;
+        using (w.World.Enter())
+        {
+            pile = Assert.Single(Dm.each<obj_effect_decal_cleanable_ants>(b.Floor.contents));
+            _output.WriteLine($"PF2 G1: pile {Units<datum_reagent_ants>(pile)} u ants; puddle {(b.Puddle() == null ? "none" : "present")}");
+            Assert.Equal(20, Units<datum_reagent_ants>(pile), 4);
+            Assert.Null(FloorPuddle.On(b.Floor));
+            b.Me.set_combat_mode(Dm.FALSE);
+        }
+        var empty = b.Beaker();
+        Assert.True(b.Player.Session.Click(new ClickTarget(TargetKind.Entity, pile.dm_id, 0, 0, 0, 16, 16), ClickButton.Left, ClickModifiers.None));
+        w.Run(Second);
+        using (w.World.Enter())
+        {
+            _output.WriteLine($"PF2 G1: scooped {Units<datum_reagent_ants>(empty)} u ants; pile gone {QDELETED(pile)}");
+            Assert.Equal(20, Units<datum_reagent_ants>(empty), 4);
+            Assert.True(QDELETED(pile));
         }
         Assert.Equal(0, w.World.RuntimeErrorCount);
     }
