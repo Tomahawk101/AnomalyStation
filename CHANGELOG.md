@@ -55,6 +55,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - Breached or outdoor floors fade spills (half every 10 minutes) unless it rains; in a breached station room what can become gas goes into the air.
 - Cleaner grenades leave no cleaner puddles: a trace of space cleaner under 1u is used up in the cleaning.
 - Dev command clean [RADIUS|all] washes puddles, piles, pools and decals from an area or a whole level, in batches (testing tool).
+- A soup pot that boils over spills what it loses onto the floor under it.
 
 ### Changed
 

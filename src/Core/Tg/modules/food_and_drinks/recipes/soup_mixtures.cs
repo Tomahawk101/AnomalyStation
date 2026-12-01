@@ -217,10 +217,18 @@ public partial class datum_chemical_reaction_food_soup : datum_chemical_reaction
                 below_pot.visible_message(span_warning(I18n.T("[] starts to boil over!", pot)));
                 // Create a spread of dirty foam
                 await do_foam(1, pot, below_pot, carry: holder, foam_type: typeof(datum_effect_system_fluid_spread_foam_dirty), stop_reactions: TRUE, reagent_scale: 0.1f);
+                // DEVIATION(DV849): a soup pot's boil-over spills the half it loses onto the floor under it, as a splash lands
+                var spill = Dm.@new<datum_reagents>(holder.total_volume / 2 + CHEMICAL_VOLUME_ROUNDING);
+                foreach (datum_reagent reagent in Dm.each_cast<datum_reagent>(holder.reagent_list))
+                    await spill.add_reagent(reagent.type, Dm.num(reagent.volume) * 0.5f, data: (DmList)await holder.copy_data(reagent), reagtemp: holder.chem_temp, added_purity: reagent.purity);
                 // Loses a bit from the foam
                 foreach (datum_reagent reagent in Dm.each_cast<datum_reagent>(holder.reagent_list))
                     reagent.volume = Dm.num(reagent.volume) * 0.5f;
                 await holder.update_total();
+                // DV849: tg's tile exposure, then the puddle (DV798); what no floor keeps is lost with the spill, as tg loses the half.
+                var spent = await FloorPuddle.NotingSpent(spill, () => spill.expose(below_pot, TOUCH));
+                await FloorPuddle.KeepOnFloor(below_pot, spill, spent: spent);
+                qdel(spill);
             }
         }
         return null;
