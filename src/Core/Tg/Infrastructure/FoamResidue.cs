@@ -35,11 +35,17 @@ public partial class datum_fluid_group
 /// </summary>
 public static class FoamResidue
 {
-    /// <summary>The group's residue starts at the first tile's holder volume, tg's load times reagent_scale, and so does its budget.</summary>
+    /// <summary>
+    /// The group's residue starts at <see cref="UrcTunables.FoamResidueShare"/> of the first tile's holder volume (tg's load times
+    /// reagent_scale), and so does its budget.
+    /// </summary>
     public static void Start(obj_effect_particle_effect_fluid_foam first)
     {
-        first.group.dm_residue = ((datum_reagents)first.reagents).total_volume;
+        float share = UrcTunables.FoamResidueShare.Value;
+        first.group.dm_residue = ((datum_reagents)first.reagents).total_volume * share;
         UrcSource.StartBudget(first);
+        foreach (var type in first.group.dm_budget.Keys.ToArray())
+            first.group.dm_budget[type] *= share;
     }
 
     /// <summary>

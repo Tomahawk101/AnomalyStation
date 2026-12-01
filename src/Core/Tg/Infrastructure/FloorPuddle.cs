@@ -601,6 +601,11 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
             if (kind != null && Dm.num(slick.volume) >= UrcTunables.PuddleLubeMinUnits.Value)
                 Waiting.Detach(floor.MakeSlippery(kind, min_wet_time: UrcTunables.PuddleWetFloorSeconds.Value * SECONDS, wet_time_to_add: 0));
         }
+        // DEVIATION(DV844): acid.coat_min_units of acid keeps its floor coated with tg's acid coat, which the puddle then feeds; an
+        // UNACIDABLE floor gets none (tg's coat deletes itself there and the component's New crashes).
+        if (UrcAcid.Units(pool) >= UrcTunables.AcidCoatMinUnits.Value && floor.GetComponent(typeof(datum_component_acid)) == null
+            && !Dm.truthy(Dm.bitand(floor.resistance_flags, UNACIDABLE)))
+            Waiting.Detach(floor.acid_act(UrcAcid.Power(floor), UrcAcid.Units(floor)));
         FloorPuddle.ShareHeat(pool, floor);
         return null;
     }

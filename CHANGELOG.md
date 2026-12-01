@@ -51,6 +51,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - Tools work through floor puddles: crowbars, wirecutters, wrenches, tiles and cable act on what lies under the puddle.
 - Spilled powders and metals land as piles; mostly-liquid splashes dissolve into puddles, salt makes saltwater, and drying brine leaves salt.
 - Flour and water in a puddle make flour paste; smeared on an item it makes it sticky like tape for a minute.
+- Spilled acid stays in its puddle and feeds the floor's acid coat, which no longer fades by itself; mopping or scooping it up clears it.
 
 ### Changed
 

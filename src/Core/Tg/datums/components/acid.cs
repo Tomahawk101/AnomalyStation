@@ -177,6 +177,9 @@ public partial class datum_component_acid : datum_component
     // tg: code/datums/components/acid.dm:130
     public virtual void set_volume(object new_volume = null)
     {
+        // DEVIATION(DV844): a coat fed by its tile's puddle, pile or waste goo spends a decrease from them and reads their acid
+        if (UrcAcid.Fed(this))
+            new_volume = UrcAcid.Read(this, new_volume);
         acid_volume = clamp(new_volume, 0, max_volume);
         if (!Dm.truthy(acid_volume))
             qdel(this);
@@ -198,10 +201,19 @@ public partial class datum_component_acid : datum_component
             qdel(this);
             return null;
         }
+        // DEVIATION(DV844): a fed coat reads its feed's acid first, so tg's per-target share is reckoned on it; an empty feed ends it
+        if (UrcAcid.Fed(this))
+        {
+            set_volume(acid_volume);
+            if (QDELING(this))
+                return null;
+        }
         process_effect?.InvokeAsync(seconds_per_tick);
         if (QDELING(this)) //The process effect deals damage, and on turfs diminishes the acid volume, potentially destroying the component. Let's not destroy it twice.
             return null;
-        set_volume(Dm.num(acid_volume) - (ACID_DECAY_BASE + (ACID_DECAY_SCALING * round(sqrt(Dm.num(acid_volume))))) * Dm.num(seconds_per_tick));
+        // DEVIATION(DV844): a fed coat's acid is liquid in its feed and does not decay by itself
+        if (!UrcAcid.Fed(this))
+            set_volume(Dm.num(acid_volume) - (ACID_DECAY_BASE + (ACID_DECAY_SCALING * round(sqrt(Dm.num(acid_volume))))) * Dm.num(seconds_per_tick));
         return null;
     }
 
@@ -318,6 +330,9 @@ public partial class datum_component_acid : datum_component
     public virtual object on_expose_reagent(atom parent_atom = null, datum_reagent exposing_reagent = null, object reac_volume = null, object methods = null)
     {
         if (!(exposing_reagent is datum_reagent_water))
+            return NONE;
+        // DEVIATION(DV844): a fed coat's power already counts its feed's water (UrcAcid.Power), where this water lands
+        if (UrcAcid.Fed(this))
             return NONE;
 
         acid_power = Dm.div(acid_power, Dm.div(acid_volume, Dm.add(acid_volume, reac_volume)));

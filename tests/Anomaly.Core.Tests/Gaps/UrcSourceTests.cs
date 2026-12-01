@@ -412,8 +412,9 @@ public class UrcSourceTests
         r.AssertNoRuntimes();
     }
 
+    // DV844: the acid stays in the puddle, which feeds the coat (its volume reads the puddle's acid, so it is not counted again).
     [Fact]
-    public void R15_xeno_acid_coats_and_its_splatter_is_only_a_look()
+    public void R15_xeno_acid_stays_in_a_puddle_that_feeds_its_coat_and_its_splatter_is_only_a_look()
     {
         var r = Room(8415);
         r.In(() =>
@@ -421,12 +422,15 @@ public class UrcSourceTests
             var beaker = BloodBeaker(typeof(datum_blood_type_xeno), 10);
             Waiting.NoSleep(beaker.splash_reagents(Floor()));
             var splatter = Splatter();
-            float coating = Floor().GetComponent(typeof(datum_component_acid)) is datum_component_acid acid ? Dm.num(acid.acid_volume) : 0;
+            var acid = Floor().GetComponent(typeof(datum_component_acid)) as datum_component_acid;
+            float coating = acid != null ? Dm.num(acid.acid_volume) : 0;
             float puddled = Puddled(typeof(datum_reagent_toxin_acid));
-            _output.WriteLine($"R15: coating {coating} u, puddle {puddled} u, beaker {Holder(beaker).total_volume} u; splatter {splatter.bloodiness}, unbacked {splatter.dm_unbacked}");
+            _output.WriteLine($"R15: coating {coating} u (fed {acid != null && UrcAcid.Fed(acid)}), puddle {puddled} u; splatter {splatter.bloodiness}, unbacked {splatter.dm_unbacked}");
+            Assert.Equal(10, puddled, 0.01f);
             Assert.Equal(10, coating, 0.01f);
+            Assert.True(UrcAcid.Fed(acid));
             Assert.Equal(splatter.bloodiness, splatter.dm_unbacked, 3);
-            Assert.Equal(10, coating + puddled + Holder(beaker).total_volume + Backed(splatter), 0.01f);
+            Assert.Equal(10, puddled + Backed(splatter), 0.01f);
         });
         r.AssertNoRuntimes();
     }
