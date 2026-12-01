@@ -39,9 +39,10 @@ public class ClickBehindTests
 
     [Theory]
     [InlineData("/obj/effect/decal/cleanable/mixed_spill", true)]
+    [InlineData("/obj/effect/decal/cleanable/powder_pile", true)]
     [InlineData("/obj/effect/decal/cleanable", false)]
     [InlineData("/obj/effect/decal/cleanable/blood", false)]
     [InlineData("/obj/effect/decal/cleanable/mixed_spill/other", false)]
     [InlineData(null, false)]
-    public void OnlyThePuddlesPathIsAPuddle(string path, bool puddle) => Assert.Equal(puddle, ClickBehind.IsPuddle(path));
+    public void OnlyThePuddleAndPilePathsPassTools(string path, bool passes) => Assert.Equal(passes, ClickBehind.PassesTools(path));
 }

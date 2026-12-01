@@ -75,6 +75,9 @@ public static class UrcTunables
     public static readonly Entry ThermiteMaxLayers = Add("thermite.max_layers", 3, 1, 10, "layers", "the most layers one thermite burn melts");
     public static readonly Entry FoamWaterEquivalent = Add("foam.water_equivalent", 10, 1, 100, "u/u", "water one unit of firefighting foam counts as when a mix's strength to burn is worked out");
     public static readonly Entry FoamSolutionMinShare = Add("foam.solution_min_share", 0.01f, 0, 1, "fraction", "foam, as a share of a puddle's water, from which that water no longer dries");
+    public static readonly Entry PileStage2Units = Add("pile.stage2_units", 10, 0.1f, 1000, "u", "units from which a powder pile shows its patch sprite");
+    public static readonly Entry PileStage3Units = Add("pile.stage3_units", 30, 0.1f, 1000, "u", "units from which it shows its larger heap");
+    public static readonly Entry PileFullUnits = Add("pile.full_units", 100, 1, 10000, "u", "units from which a pile covers its tile: tools no longer reach past it");
 
     /// <summary>The entry named <paramref name="name"/>, or null.</summary>
     public static Entry Find(string name) => Entries.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));

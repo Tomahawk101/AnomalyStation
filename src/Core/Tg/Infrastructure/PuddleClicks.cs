@@ -12,6 +12,14 @@ namespace Anomaly.Core.Tg;
 /// </summary>
 public static class PuddleClicks
 {
+    /// <summary>
+    /// True when <paramref name="user"/>'s click on <paramref name="target"/> passes to what lies under it: the target is a floor puddle,
+    /// or a powder pile that does not yet cover its tile (DV839), and the held item is one it has no use for (<see cref="Takes"/>).
+    /// </summary>
+    public static bool PassesThrough(atom target, mob user, DmList modifiers)
+        => target is obj_effect_decal_cleanable_mixed_spill or obj_effect_decal_cleanable_powder_pile { Covers: false }
+        && user is mob_living living && living.get_active_held_item() is obj_item tool && !Takes(user, tool, modifiers);
+
     /// <summary>True when <paramref name="user"/>'s click with <paramref name="tool"/> (null: an empty hand) stays on the puddle.</summary>
     public static bool Takes(mob user, obj_item tool, DmList modifiers)
         => tool == null // drinking (DV804) and the bare hand's touches

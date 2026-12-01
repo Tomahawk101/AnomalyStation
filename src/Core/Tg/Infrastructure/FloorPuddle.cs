@@ -58,6 +58,66 @@ public static class FloorPuddle
             floor.atmos_spawn_air(Dm.text("[]=[];[]", gas, units * molesPerUnit, TURF_TEMPERATURE(holder.chem_temp)));
             Waiting.NoSleep(holder.del_reagent(reagent));
         }
+        // DEVIATION(DV841): on a floor, saltwater boils by water's rule, leaving half its units as salt.
+        if (onFloor && BoilTable.Current.Rules.FirstOrDefault(rule => rule.Reagent == typeof(datum_reagent_water)) is { } water
+            && (water.Boils is { } waterBoils ? holder.chem_temp >= waterBoils : !thresholdsOnly) && get_turf(from) is turf_open { air: datum_gas_mixture } open)
+            Waiting.NoSleep(SplitBrine(holder, Dm.num(holder.get_reagent_amount(typeof(datum_reagent_water_salt))), open, holder.chem_temp));
+    }
+
+    /// <summary>
+    /// DV841: <paramref name="units"/> of <paramref name="holder"/>'s saltwater dry or boil off a floor as tg's recipe backwards
+    /// (others.dm:910-912): half the units leave as water vapor at <paramref name="temperature"/> into <paramref name="floor"/>'s air,
+    /// half stay as salt.
+    /// </summary>
+    public static async DmTask SplitBrine(datum_reagents holder, float units, turf_open floor, float temperature)
+    {
+        units = min(units, Dm.num(holder.get_reagent_amount(typeof(datum_reagent_water_salt))));
+        if (units <= 0)
+            return;
+        await holder.remove_reagent(typeof(datum_reagent_water_salt), units);
+        await holder.add_reagent(typeof(datum_reagent_consumable_salt), units / 2, reagtemp: temperature);
+        floor.atmos_spawn_air(Dm.text("[]=[];TEMP=[]", GAS_WATER_VAPOR, units / 2 / UnitsPerMole, temperature));
+    }
+
+    /// <summary>
+    /// DV803: <paramref name="holder"/>, a floor puddle's or pile's, takes tg's conduction step with <paramref name="floor"/>'s air
+    /// (temperature_share's formula, gas_mixture.dm:445): its temperature and its reagents' heat capacity (specific heat times volume,
+    /// properties.dm:71), at tg's OPEN_HEAT_TRANSFER_COEFFICIENT, the air warming or cooling by what the holder loses or gains. Then its
+    /// reactions run. temperature_share itself reads the archive LINDA takes as it processes a tile, which on a sleeping tile is stale
+    /// (never taken: 2.7 K), so the step uses the air's live state.
+    /// </summary>
+    public static void ShareHeat(datum_reagents holder, turf_open floor)
+    {
+        if (floor.air is not datum_gas_mixture air)
+            return;
+        float heat_capacity = Dm.num(holder.heat_capacity());
+        if (heat_capacity <= 0 || abs(Dm.num(air.temperature) - holder.chem_temp) <= MINIMUM_TEMPERATURE_DELTA_TO_CONSIDER)
+            return;
+        float air_heat_capacity = Dm.num(air.heat_capacity());
+        if (air_heat_capacity <= MINIMUM_HEAT_CAPACITY)
+            return;
+        float heat = CALCULATE_CONDUCTION_ENERGY(OPEN_HEAT_TRANSFER_COEFFICIENT * (Dm.num(air.temperature) - holder.chem_temp), heat_capacity, air_heat_capacity);
+        air.temperature = max(Dm.num(air.temperature) - heat / air_heat_capacity, TCMB);
+        holder.set_temperature(max(holder.chem_temp + heat / heat_capacity, TCMB));
+        floor.air_update_turf(FALSE, FALSE);
+        Waiting.Detach(holder.handle_reactions());
+    }
+
+    /// <summary>
+    /// What leaves a floor holder (<paramref name="owner"/>, a puddle or pile on <paramref name="floor"/>) after a change: a product
+    /// that forms gas on a tile goes as that gas through its own expose_turf, as on a splash (DV801); a solid with its own decal goes to
+    /// it (DV830; flour and salt stay while the holder has liquid, DV839); what boils off a floor goes as its gas (DV811).
+    /// </summary>
+    internal static async DmTask Settle(datum_reagents holder, turf floor, atom owner)
+    {
+        foreach (var product in Dm.each_cast<datum_reagent>(holder.reagent_list).Where(FormsGas).ToArray())
+        {
+            float volume = Dm.num(product.volume);
+            await holder.expose(floor, TOUCH, r_to_expose: Dm.list(Dm.kv(product, volume)));
+            await holder.remove_reagent(product.type, volume);
+        }
+        await ToSolidDecals(holder, floor, dissolving: PowderPile.Liquid(holder) > 0);
+        Boil(holder, owner, onFloor: true);
     }
 
     /// <summary>
@@ -290,14 +350,27 @@ public static class FloorPuddle
         // DEVIATION(DV827): fuel never joins a puddle; what is still in the landing goes to the tile's pool.
         foreach (var fuel in Dm.each<datum_reagent_fuel>(source.reagent_list).ToArray())
             await UrcFuelPool.Receive(floor, fuel, Dm.num(fuel.volume));
-        await ToSolidDecals(source, floor);
+        var puddle = On(floor);
+        var here = (datum_reagents)puddle?.reagents;
+        await ToSolidDecals(source, floor, dissolving: PowderPile.Liquid(source) + PowderPile.Liquid(here) > 0);
         if (source.total_volume <= 0)
             return true;
-        var puddle = On(floor) ?? Dm.@new<obj_effect_decal_cleanable_mixed_spill>(floor);
+        // DEVIATION(DV839): with at least as much liquid as powder on the tile, what lands joins the puddle and a pile there dissolves
+        // into it; with less, all of it joins the tile's powder pile, one damp pile, and the puddle stays as it is.
+        var pile = PowderPile.On(floor);
+        var heap = (datum_reagents)pile?.reagents;
+        if (PowderPile.Liquid(source) + PowderPile.Liquid(here) + PowderPile.Liquid(heap) < PowderPile.Powder(source) + PowderPile.Powder(here) + PowderPile.Powder(heap))
+        {
+            await PowderPile.Receive(floor, source, user);
+            return true;
+        }
+        puddle ??= Dm.@new<obj_effect_decal_cleanable_mixed_spill>(floor);
         var pool = (datum_reagents)puddle.reagents;
         // DEVIATION(DV828): a hundredth's headroom over the rounded totals, so no exact share is clipped on the way in.
-        pool.maximum_volume = pool.total_volume + source.total_volume + CHEMICAL_VOLUME_ROUNDING;
+        pool.maximum_volume = pool.total_volume + source.total_volume + (heap?.total_volume ?? 0) + CHEMICAL_VOLUME_ROUNDING;
         await source.trans_to(pool, source.total_volume, transferred_by: user);
+        if (heap != null && !QDELETED(puddle))
+            await puddle.dissolve(pile);
         // DEVIATION(DV801): the pool reacts as the liquid arrives, and a reaction (an explosion) can end the puddle.
         if (QDELETED(puddle))
             return true;
@@ -317,12 +390,12 @@ public static class FloorPuddle
     /// <summary>
     /// DV830: every solid of <paramref name="source"/> with a decal of its own (<see cref="UrcSolids.DecalFor"/>) leaves it for
     /// that decal on <paramref name="floor"/>, whole: what landed without tg's exposure (a vomit, a thrown spill's remainder, rot,
-    /// foam) and what a puddle's reaction made.
+    /// foam) and what a puddle's reaction made. With <paramref name="dissolving"/> (liquid is there), flour and salt stay (DV839).
     /// </summary>
-    internal static async DmTask ToSolidDecals(datum_reagents source, turf floor)
+    internal static async DmTask ToSolidDecals(datum_reagents source, turf floor, bool dissolving)
     {
-        // DEVIATION(DV830): a solid with its own decal lands in that decal, never in the puddle.
-        foreach (var solid in Dm.each_cast<datum_reagent>(source.reagent_list).Where(r => UrcSolids.DecalFor(r) != null).ToArray())
+        // DEVIATION(DV830): a solid with its own decal lands in that decal, never in the puddle. DV839: flour and salt in liquid stay.
+        foreach (var solid in Dm.each_cast<datum_reagent>(source.reagent_list).Where(r => UrcSolids.DecalFor(r) != null && !(dissolving && PowderPile.Dissolves(r))).ToArray())
             await UrcSolids.Receive(floor, solid, Dm.num(solid.volume));
     }
 
@@ -502,18 +575,20 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         // DEVIATION(DV810): a puddle made hot without a temperature signal boils here, before any of its water dries.
         // The rules for any temperature are skipped: every holder change already boils them in update_puddle.
         FloorPuddle.Boil(pool, this, onFloor: true, thresholdsOnly: true);
-        float water = Dm.num(pool.get_reagent_amount(typeof(datum_reagent_water)));
-        if (water > 0)
+        // DEVIATION(DV841): saltwater dries with the water, after the plain water, each unit leaving half its units as salt.
+        float water = Dm.num(pool.get_reagent_amount(typeof(datum_reagent_water))), brine = Dm.num(pool.get_reagent_amount(typeof(datum_reagent_water_salt)));
+        if (water + brine > 0)
         {
-            float dried = min(water, Dm.num(seconds_per_tick ?? 2) / UrcTunables.PuddleDryingSeconds.Value);
+            float dried = min(water + brine, Dm.num(seconds_per_tick ?? 2) / UrcTunables.PuddleDryingSeconds.Value);
+            float vapor = min(water, dried) + max(0, dried - water) / 2;
             // DEVIATION(DV808): water does not dry into air that would condense it straight back (reactions.dm:124: 0.25 mol at 303.15 K or below).
-            if (Dm.num(air.temperature) <= WATER_VAPOR_CONDENSATION_POINT && Dm.num(air.moles[typeof(datum_gas_water_vapor)]) + dried / FloorPuddle.UnitsPerMole >= MOLES_GAS_VISIBLE)
+            if (Dm.num(air.temperature) <= WATER_VAPOR_CONDENSATION_POINT && Dm.num(air.moles[typeof(datum_gas_water_vapor)]) + vapor / FloorPuddle.UnitsPerMole >= MOLES_GAS_VISIBLE)
                 dried = 0;
             // DEVIATION(DV838): firefighting foam keeps up to its units over foam.solution_min_share of water from drying; the floor stays wet.
             float foam = Dm.num(pool.get_reagent_amount(typeof(datum_reagent_firefighting_foam)));
             if (foam > 0)
-                dried = min(dried, max(0, water - foam / UrcTunables.FoamSolutionMinShare.Value));
-            Waiting.Detach(evaporate(floor, dried, water));
+                dried = min(dried, max(0, water + brine - foam / UrcTunables.FoamSolutionMinShare.Value));
+            Waiting.Detach(evaporate(floor, dried, water, brine));
         }
         // DEVIATION(DV812): a frozen puddle keeps its floor slippery as a water puddle keeps it wet (DV805): ice at or below 0 C, as tg's wet floor splits it (wet_floor.dm:129-138).
         if (Dm.num(pool.get_reagent_amount(typeof(datum_reagent_consumable_ice))) > CHEMICAL_VOLUME_ROUNDING)
@@ -526,19 +601,7 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
             if (kind != null && Dm.num(slick.volume) >= UrcTunables.PuddleLubeMinUnits.Value)
                 Waiting.Detach(floor.MakeSlippery(kind, min_wet_time: UrcTunables.PuddleWetFloorSeconds.Value * SECONDS, wet_time_to_add: 0));
         }
-        float heat_capacity = Dm.num(pool.heat_capacity());
-        if (heat_capacity <= 0 || abs(Dm.num(air.temperature) - pool.chem_temp) <= MINIMUM_TEMPERATURE_DELTA_TO_CONSIDER)
-            return null;
-        // tg's temperature_share (gas_mixture.dm:445) on the air's live state: that proc reads the archive LINDA takes at the
-        // start of its own cell processing, which on a sleeping tile is stale (never taken: 2.7 K), and this runs on the puddle's tick.
-        float air_heat_capacity = Dm.num(air.heat_capacity());
-        if (air_heat_capacity <= MINIMUM_HEAT_CAPACITY)
-            return null;
-        float heat = CALCULATE_CONDUCTION_ENERGY(OPEN_HEAT_TRANSFER_COEFFICIENT * (Dm.num(air.temperature) - pool.chem_temp), heat_capacity, air_heat_capacity);
-        air.temperature = max(Dm.num(air.temperature) - heat / air_heat_capacity, TCMB);
-        pool.set_temperature(max(pool.chem_temp + heat / heat_capacity, TCMB));
-        floor.air_update_turf(FALSE, FALSE);
-        Waiting.Detach(pool.handle_reactions());
+        FloorPuddle.ShareHeat(pool, floor);
         return null;
     }
 
@@ -561,18 +624,11 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
             return;
         var pool = (datum_reagents)reagents;
         // DEVIATION(DV801): a reaction product that forms gas on a tile leaves the puddle as that gas, through its own
-        // expose_turf, as it would have on a splash. update_timer stays set meanwhile, so these changes start no second pass.
+        // expose_turf, as it would have on a splash; DV830, DV811: solids go to their decals, what boils off a floor goes as its gas.
+        // update_timer stays set meanwhile, so these changes start no second pass.
         if (loc is turf floor)
         {
-            foreach (var product in Dm.each_cast<datum_reagent>(pool.reagent_list).Where(FloorPuddle.FormsGas).ToArray())
-            {
-                float volume = Dm.num(product.volume);
-                await pool.expose(floor, TOUCH, r_to_expose: Dm.list(Dm.kv(product, volume)));
-                await pool.remove_reagent(product.type, volume);
-            }
-            await FloorPuddle.ToSolidDecals(pool, floor);
-            // DEVIATION(DV811): a reaction product that boils off a floor leaves the puddle as its gas.
-            FloorPuddle.Boil(pool, this, onFloor: true);
+            await FloorPuddle.Settle(pool, floor, this);
             // DEVIATION(DV835): each unit of drying agent turns up to drying.water_per_unit of the puddle's water into vapor in the
             // tile's air, as evaporate does, and is used up.
             float rate = UrcTunables.DryingWaterPerUnit.Value;
@@ -583,6 +639,24 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
                 await pool.remove_reagent(typeof(datum_reagent_water), take);
                 await pool.remove_reagent(typeof(datum_reagent_drying_agent), take / rate);
                 open.atmos_spawn_air(Dm.text("[]=[];TEMP=[]", GAS_WATER_VAPOR, take / FloorPuddle.UnitsPerMole, temperature));
+            }
+            // DEVIATION(DV839): a pile on the tile (a powder pile, a flour patch, a salt pile) dissolves into the puddle while the puddle
+            // has at least as much liquid as the powder of both; a puddle left with no liquid becomes piles: its solids go to their
+            // decals and its powders to the tile's powder pile.
+            if (PowderPile.Liquid(pool) > 0)
+            {
+                foreach (var heap in Dm.each<obj_effect_decal_cleanable>(floor.contents)
+                    .Where(d => d is obj_effect_decal_cleanable_powder_pile or obj_effect_decal_cleanable_food_flour or obj_effect_decal_cleanable_food_salt).ToArray())
+                {
+                    if (!QDELETED(heap) && heap.reagents is datum_reagents held && held.total_volume > 0 && !QDELETED(this)
+                        && PowderPile.Liquid(pool) >= PowderPile.Powder(pool) + PowderPile.Powder(held))
+                        await dissolve(heap);
+                }
+            }
+            else if (pool.total_volume > 0)
+            {
+                await FloorPuddle.ToSolidDecals(pool, floor, dissolving: false);
+                await PowderPile.Receive(floor, pool, null);
             }
         }
         update_timer = null;
@@ -662,17 +736,30 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
     // lets a splash keep a floor wet (1.5 s a unit), into the tile's air as water vapour (1/20 mol a unit, as tg's gas
     // reagents convert), so nothing is lost; while water is left the floor stays wet through tg's own MakeSlippery, and after
     // it the wet floor dries on tg's own timer. Other liquids do not evaporate.
-    private async DmTask evaporate(turf_open floor, float dried, float water)
+    // DV841: saltwater dries after the plain water, through FloorPuddle.SplitBrine.
+    private async DmTask evaporate(turf_open floor, float dried, float water, float brine)
     {
         var pool = (datum_reagents)reagents;
-        if (dried > 0)
+        float temperature = pool.chem_temp, plain = min(water, dried);
+        if (plain > 0)
         {
-            float temperature = pool.chem_temp;
-            await pool.remove_reagent(typeof(datum_reagent_water), dried);
-            floor.atmos_spawn_air(Dm.text("[]=[];TEMP=[]", GAS_WATER_VAPOR, dried / FloorPuddle.UnitsPerMole, temperature));
+            await pool.remove_reagent(typeof(datum_reagent_water), plain);
+            floor.atmos_spawn_air(Dm.text("[]=[];TEMP=[]", GAS_WATER_VAPOR, plain / FloorPuddle.UnitsPerMole, temperature));
         }
-        if (water - dried > 0)
+        if (dried > plain)
+            await FloorPuddle.SplitBrine(pool, dried - plain, floor, temperature);
+        if (water + brine - dried > 0)
             await floor.MakeSlippery(TURF_WET_WATER, min_wet_time: UrcTunables.PuddleWetFloorSeconds.Value * SECONDS, wet_time_to_add: 0);
+    }
+
+    /// <summary>DV839: all of <paramref name="heap"/> (a powder pile, a flour patch or a salt pile on this tile) joins the puddle; the heap is deleted.</summary>
+    public async DmTask dissolve(obj_effect_decal_cleanable heap)
+    {
+        var pool = (datum_reagents)reagents;
+        var held = (datum_reagents)heap.reagents;
+        pool.maximum_volume = max(pool.maximum_volume, pool.total_volume + held.total_volume + CHEMICAL_VOLUME_ROUNDING);
+        await held.trans_to(pool, held.total_volume);
+        qdel(heap);
     }
 
     /// <summary>DV808: set while condensing vapor washes this puddle's tile (<see cref="FloorPuddle.SpareFromWash"/>).</summary>

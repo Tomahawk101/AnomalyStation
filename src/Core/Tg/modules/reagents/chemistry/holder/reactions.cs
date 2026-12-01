@@ -106,6 +106,9 @@ public partial class datum_reagents : datum
                     }
                     if (isliving(cached_my_atom) && !Dm.truthy(reaction.mob_react)) //Makes it so certain chemical reactions don't occur in mobs
                         continue;
+                    // DEVIATION(DV840): a floor puddle or pile makes no food items
+                    if (reaction is datum_chemical_reaction_food { resulting_food_path: not null } && cached_my_atom is obj_effect_decal_cleanable_mixed_spill or obj_effect_decal_cleanable_powder_pile)
+                        continue;
                 }
                 else if (reaction.required_container != null)
                     continue;

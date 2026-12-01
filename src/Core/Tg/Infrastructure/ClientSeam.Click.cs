@@ -32,11 +32,13 @@ public static partial class ClientSeam
             return;
         if (target == null || target.gc_destroyed != null)
             return; // BYOND sends no click for an object that is gone
-        // DEVIATION(DV832): a tool the floor puddle does not use acts on what lies under it: behind (the client's pick past the puddle, protocol
-        // version 102) when it is on the puddle's tile, else the puddle's floor
-        if (target is obj_effect_decal_cleanable_mixed_spill puddle && player.mob is mob_living user && user.get_active_held_item() is obj_item tool
-            && !PuddleClicks.Takes(user, tool, Dm.params2list(@params)))
-            target = behind != null && behind.gc_destroyed == null && (behind == puddle.loc || behind.loc == puddle.loc) ? behind : puddle.loc;
+        // DEVIATION(DV832): a tool the floor puddle (or a powder pile not yet covering its tile, DV839) does not use acts on what lies under it:
+        // behind (the client's pick past it, protocol version 102) when it is on its tile, else its floor
+        if (PuddleClicks.PassesThrough(target, player.mob, Dm.params2list(@params)))
+        {
+            atom floor = target.loc as atom;
+            target = behind != null && behind.gc_destroyed == null && (behind == floor || behind.loc == floor) ? behind : floor;
+        }
         World world = World.Current;
         object caller_usr = world.usr;
         try

@@ -4,6 +4,7 @@ using Anomaly.Core.Kernel;
 using Anomaly.Core.Tg;
 using Anomaly.Net;
 using Anomaly.Protocol;
+using Xunit.Abstractions;
 using static Anomaly.Core.Tg.Builtins;
 using static Anomaly.Core.Tg.GlobalProcs;
 
@@ -16,6 +17,10 @@ namespace Anomaly.Server.Tests.Integration;
 public class PuddleToolPassThroughGameplayTests
 {
     private const int Second = 20;
+
+    private readonly ITestOutputHelper _output;
+
+    public PuddleToolPassThroughGameplayTests(ITestOutputHelper output) => _output = output;
 
     private static datum_reagents Holder(atom a) => (datum_reagents)a.reagents;
 
@@ -38,7 +43,7 @@ public class PuddleToolPassThroughGameplayTests
         return puddle;
     }
 
-    private static void Use(FloorPuddleGameplayTests.Bench b, obj_effect_decal_cleanable_mixed_spill puddle, ClickModifiers modifiers = ClickModifiers.None, ClickTarget behind = default)
+    private static void Use(FloorPuddleGameplayTests.Bench b, obj_effect_decal_cleanable puddle, ClickModifiers modifiers = ClickModifiers.None, ClickTarget behind = default)
     {
         b.World.Run(Second);
         Assert.True(b.Player.Session.Click(On(puddle), ClickButton.Left, modifiers, behind: behind));
@@ -181,5 +186,76 @@ public class PuddleToolPassThroughGameplayTests
         w.Run(Second);
         using (w.World.Enter())
             Assert.Equal(20 - obj_effect_decal_cleanable_mixed_spill.Touch, Holder(puddle).total_volume, 1);
+    }
+
+    // A powder pile of <paramref name="units"/> u of sugar on the bench's floor, then combat mode off for the tool clicks
+    private static obj_effect_decal_cleanable_powder_pile Heap(FloorPuddleGameplayTests.Bench b, float units)
+    {
+        obj_effect_decal_cleanable_powder_pile pile;
+        using (b.World.World.Enter())
+        {
+            var source = Dm.@new<datum_reagents>(units);
+            Waiting.NoSleep(source.add_reagent(typeof(datum_reagent_consumable_sugar), units));
+            Waiting.NoSleep(PowderPile.Receive(Tile, source, null));
+            pile = PowderPile.On(Tile);
+            b.Me.set_combat_mode(Dm.FALSE);
+        }
+        b.World.Run(Second);
+        return pile;
+    }
+
+    // DV839 (PF6 G3): a crowbar reaches through a 20 u sugar pile to pry the floor; the pile keeps its sugar.
+    [Fact]
+    public void PF6_G3_a_crowbar_pries_the_floor_under_a_small_powder_pile()
+    {
+        var b = Bench(8393);
+        using var w = b.World;
+        int runtimes = w.World.RuntimeErrorCount;
+        var pile = Heap(b, 20);
+        b.Hold(loc => Dm.@new<obj_item_crowbar>(loc));
+        Use(b, pile);
+        using (w.World.Enter())
+        {
+            _output.WriteLine($"PF6 G3: floor {Tile.type.Name}; pile {Holder(pile).total_volume} u");
+            Assert.True(Plating, Tile.type.ToString());
+            Assert.Same(pile, PowderPile.On(Tile));
+            Assert.Equal(20, Holder(pile).total_volume, 1);
+        }
+        Assert.Equal(runtimes, w.World.RuntimeErrorCount);
+    }
+
+    // DV839 (PF6 G4): a 120 u pile covers its tile and keeps the crowbar's click; scooped down to 90 u, the crowbar reaches the floor again.
+    [Fact]
+    public void PF6_G4_a_full_powder_pile_keeps_the_crowbar_until_it_is_scooped_below_full()
+    {
+        var b = Bench(8394);
+        using var w = b.World;
+        int runtimes = w.World.RuntimeErrorCount;
+        var pile = Heap(b, 120);
+        b.Hold(loc => Dm.@new<obj_item_crowbar>(loc));
+        Use(b, pile);
+        using (w.World.Enter())
+        {
+            _output.WriteLine($"PF6 G4: 120 u pile, crowbar: floor {Tile.type.Name}; pile {Holder(pile).total_volume} u");
+            Assert.IsType<turf_open_floor_iron>(Tile);
+            Assert.Equal(120, Holder(pile).total_volume, 1);
+        }
+        var beaker = b.Hold(loc =>
+        {
+            var cup = Dm.@new<obj_item_reagent_containers_cup_beaker>(loc);
+            Holder(cup).maximum_volume = 30; // a scoop of 30 u
+            return cup;
+        });
+        Use(b, pile);
+        b.Hold(loc => Dm.@new<obj_item_crowbar>(loc));
+        Use(b, pile);
+        using (w.World.Enter())
+        {
+            _output.WriteLine($"PF6 G4: scooped {Holder(beaker).total_volume} u; pile {Holder(pile).total_volume} u; crowbar again: floor {Tile.type.Name}");
+            Assert.Equal(30, Holder(beaker).total_volume, 1);
+            Assert.Equal(90, Holder(pile).total_volume, 1);
+            Assert.True(Plating, Tile.type.ToString());
+        }
+        Assert.Equal(runtimes, w.World.RuntimeErrorCount);
     }
 }

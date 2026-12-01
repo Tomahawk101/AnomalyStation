@@ -155,7 +155,8 @@ public partial class datum_component_urc_burning : datum_component
 
     public override async DmTask<object> Initialize(params object[] __extra)
     {
-        if (parent is not (obj_effect_decal_cleanable_mixed_spill or obj_effect_decal_cleanable_fuel_pool or obj_item_reagent_containers_cup))
+        // DV839: a powder pile burns as a puddle does.
+        if (parent is not (obj_effect_decal_cleanable_mixed_spill or obj_effect_decal_cleanable_powder_pile or obj_effect_decal_cleanable_fuel_pool or obj_item_reagent_containers_cup))
             return COMPONENT_INCOMPATIBLE;
         START_PROCESSING(SSobj, this);
         return null;
@@ -228,8 +229,8 @@ public partial class datum_component_urc_burning : datum_component
         float oxygenLeft = Dm.num(air.moles[typeof(datum_gas_oxygen)]) - UrcBurn.MinimumOxygen;
         if (oxygenUse > oxygenLeft)
             burns = burns.Select(b => b with { units = b.units * oxygenLeft / oxygenUse }).ToList();
-        // DV827: a fuel pool never takes heat from the air (no DV803), so it has no stored heat to give back.
-        if (container is obj_effect_decal_cleanable_mixed_spill)
+        // DV827: a fuel pool never takes heat from the air (no DV803), so it has no stored heat to give back; a puddle and a pile (DV839) do.
+        if (container is obj_effect_decal_cleanable_mixed_spill or obj_effect_decal_cleanable_powder_pile)
             UrcBurn.ReleaseStoredHeat(air, burns.Sum(b => b.units), holder.chem_temp);
         foreach (var (type, units, _) in burns)
             Waiting.NoSleep(holder.remove_reagent(type, units));
@@ -259,7 +260,7 @@ public partial class datum_component_urc_burning : datum_component
     }
 
     /// <summary>
-    /// Lights the puddles and fuel pools beside a burning puddle, as tg's fuel pool lights its neighbours (fuel.dm:69-77); a
+    /// Lights the puddles, powder piles (DV839) and fuel pools beside a burning puddle, as tg's fuel pool lights its neighbours (fuel.dm:69-77); a
     /// burning pool runs that tg proc itself, which DV827 extends to puddles.
     /// </summary>
     public void ignite_others()
@@ -273,6 +274,8 @@ public partial class datum_component_urc_burning : datum_component
         }
         foreach (var other in Dm.each<obj_effect_decal_cleanable_mixed_spill>(range(1, here)))
             Waiting.Detach(UrcBurn.TryLight(other, null, null));
+        foreach (var pile in Dm.each<obj_effect_decal_cleanable_powder_pile>(range(1, here)))
+            Waiting.Detach(UrcBurn.TryLight(pile, null, null));
         foreach (var pool in Dm.each<obj_effect_decal_cleanable_fuel_pool>(range(1, here)))
             pool.ignite();
     }

@@ -8,8 +8,8 @@ namespace Anomaly.Client.Shared;
 /// </summary>
 public static class ClickBehind
 {
-    private const string Puddle = "/obj/effect/decal/cleanable/mixed_spill";
+    private const string Puddle = "/obj/effect/decal/cleanable/mixed_spill", Pile = "/obj/effect/decal/cleanable/powder_pile";
 
-    /// <summary>True for the URC floor puddle's type path alone.</summary>
-    public static bool IsPuddle(string typePath) => typePath == Puddle;
+    /// <summary>True for the URC floor puddle's and powder pile's type paths (DV839): what a tool may reach past. A full pile keeps the click (server).</summary>
+    public static bool PassesTools(string typePath) => typePath is Puddle or Pile;
 }

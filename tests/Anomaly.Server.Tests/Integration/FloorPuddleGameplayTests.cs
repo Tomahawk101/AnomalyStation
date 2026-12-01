@@ -358,4 +358,58 @@ public class FloorPuddleGameplayTests
         }
         Assert.Equal(0, w.World.RuntimeErrorCount);
     }
+
+    // DV839 (PF6 G1): a splashed beaker of sugar lands as a powder pile, and an empty beaker scoops all of it back.
+    [Fact]
+    public void PF6_G1_splashed_sugar_lands_as_a_pile_that_an_empty_beaker_scoops_back()
+    {
+        var b = Bench.Start(8391);
+        using var w = b.World;
+        b.Beaker((typeof(datum_reagent_consumable_sugar), 20));
+        b.Splash();
+        obj_effect_decal_cleanable_powder_pile pile;
+        using (w.World.Enter())
+        {
+            pile = PowderPile.On(b.Floor);
+            _output.WriteLine($"PF6 G1: pile {(pile == null ? "none" : $"{Holder(pile).total_volume} u")}; puddle {(b.Puddle() == null ? "none" : "present")}");
+            Assert.NotNull(pile);
+            Assert.Equal(20, Units<datum_reagent_consumable_sugar>(pile), 4);
+            Assert.Null(b.Puddle());
+            b.Me.set_combat_mode(Dm.FALSE);
+        }
+        Assert.True(b.Player.Session.Replica.TryGet(pile.dm_id, out _), "the pile reached the client");
+        var empty = b.Beaker();
+        Assert.True(b.Player.Session.Click(new ClickTarget(TargetKind.Entity, pile.dm_id, 0, 0, 0, 16, 16), ClickButton.Left, ClickModifiers.None));
+        w.Run(Second);
+        using (w.World.Enter())
+        {
+            _output.WriteLine($"PF6 G1: scooped {Units<datum_reagent_consumable_sugar>(empty)} u sugar; pile gone {QDELETED(pile)}");
+            Assert.Equal(20, Units<datum_reagent_consumable_sugar>(empty), 4);
+            Assert.True(QDELETED(pile));
+        }
+        Assert.Equal(0, w.World.RuntimeErrorCount);
+    }
+
+    // DV839, DV841 (PF6 G2): salt splashed onto a water puddle dissolves in it and becomes saltwater by tg's recipe; no salt pile forms.
+    [Fact]
+    public void PF6_G2_salt_splashed_on_a_water_puddle_makes_saltwater_and_no_salt_pile()
+    {
+        var b = Bench.Start(8392);
+        using var w = b.World;
+        b.Beaker((typeof(datum_reagent_water), 20));
+        b.Splash();
+        b.Beaker((typeof(datum_reagent_consumable_salt), 10));
+        b.Splash();
+        w.Run(3 * Second); // tg's recipe reacts over ticks
+        using (w.World.Enter())
+        {
+            var puddle = b.Puddle();
+            float brine = Units<datum_reagent_water_salt>(puddle);
+            _output.WriteLine($"PF6 G2: puddle {brine} u saltwater, {Units<datum_reagent_water>(puddle)} u water, {Units<datum_reagent_consumable_salt>(puddle)} u salt; salt piles {Dm.each<obj_effect_decal_cleanable_food_salt>(b.Floor.contents).Count()}");
+            Assert.Equal(20, brine, 1);
+            Assert.Equal(0, Units<datum_reagent_consumable_salt>(puddle), 2);
+            Assert.Empty(Dm.each<obj_effect_decal_cleanable_food_salt>(b.Floor.contents));
+        }
+        Assert.Equal(0, w.World.RuntimeErrorCount);
+    }
 }
