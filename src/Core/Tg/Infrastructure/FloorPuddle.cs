@@ -204,6 +204,63 @@ public static class FloorPuddle
         playsound(drinker, Dm.resource("sound/items/drink.ogg"), rand(10, 50), TRUE);
     }
 
+    /// <summary>
+    /// DV833: <paramref name="user"/>'s Alt-click flick. A whole number of units between the flick tunables (no more than the
+    /// puddle holds) leaves it: <see cref="UrcTunables.PuddleFlickSelfShare"/> of them back onto the user by touch, the rest split
+    /// evenly over up to <see cref="UrcTunables.PuddleFlickTiles"/> random neighboring tiles that air reaches from the puddle (open
+    /// floor or space). On each tile a person other than the user takes the share by touch, as a splash at them would; else it
+    /// lands on that floor as a splash does, and onto space it is lost. With no tile to reach, the rest stays in the puddle.
+    /// </summary>
+    public static async DmTask Flick(obj_effect_decal_cleanable_mixed_spill puddle, mob_living_carbon user)
+    {
+        var pool = (datum_reagents)puddle.reagents;
+        float least = round(UrcTunables.PuddleFlickMinUnits.Value);
+        float units = min(rand(least, max(least, round(UrcTunables.PuddleFlickMaxUnits.Value))), pool.total_volume);
+        user.changeNext_move(CLICK_CD_MELEE);
+        user.visible_message(span_notice(I18n.T("[] flicks [] about.", user, puddle)));
+        playsound(puddle, Dm.resource("sound/effects/slosh.ogg"), 25, TRUE);
+        if (units <= 0)
+            return;
+        float self = units * UrcTunables.PuddleFlickSelfShare.Value;
+        if (self > 0)
+            await pool.trans_to(user, self, transferred_by: user, methods: TOUCH);
+        var floor = (turf)puddle.loc;
+        var open = Dm.each(GLOB.alldirs).Select(dir => get_step(floor, Dm.num(dir)) as turf)
+            .Where(t => t != null && Passable(floor, t) && (isspaceturf(t) || t is turf_open_floor f && !isgroundlessturf(f))).ToList();
+        var picked = new List<turf>();
+        while (picked.Count < UrcTunables.PuddleFlickTiles.Value && open.Count > 0)
+        {
+            int at = (int)rand(0, open.Count - 1);
+            picked.Add(open[at]);
+            open.RemoveAt(at);
+        }
+        if (picked.Count == 0)
+            return;
+        float share = (units - self) / picked.Count;
+        foreach (turf tile in picked)
+        {
+            if (share <= CHEMICAL_VOLUME_ROUNDING || QDELETED(puddle))
+                return;
+            var people = Dm.each<mob_living>(tile.contents).Where(m => m != user).ToList();
+            if (people.Count > 0)
+            {
+                var target = people[(int)rand(0, people.Count - 1)];
+                object flicked = pool.get_reagent_log_string();
+                target.visible_message(span_danger(I18n.T("[] flicks some of [] at []!", user, puddle, target)));
+                await pool.trans_to(target, share, transferred_by: user, methods: TOUCH);
+                log_combat(user, target, "flicked", puddle, flicked);
+                continue;
+            }
+            var landing = Dm.@new<datum_reagents>(share + CHEMICAL_VOLUME_ROUNDING);
+            await pool.trans_to(landing, share, transferred_by: user);
+            var spent = await NotingSpent(landing, () => landing.expose(tile, TOUCH));
+            // onto space (no floor to keep it) the share is lost, as a spreading puddle's is; what a full floor has no room for goes back
+            if (await KeepOnFloor(tile, landing, user, spent: spent) && landing.total_volume > 0 && !QDELETED(puddle))
+                await landing.trans_to(pool, landing.total_volume, transferred_by: user);
+            qdel(landing);
+        }
+    }
+
     /// <summary>A splash aimed at a puddle lands on its floor, as a splash on the floor would.</summary>
     public static atom SplashTarget(atom target) => target is obj_effect_decal_cleanable_mixed_spill { loc: turf floor } ? floor : target;
 
@@ -410,10 +467,16 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         bool barefoot = walker is not mob_living_carbon_human human || human.shoes == null;
         if (!barefoot && !Dm.eq(walker.body_position, LYING_DOWN))
             return;
+        Waiting.Detach(touch_hand(walker));
+    }
+
+    /// <summary>DV806, DV833: <paramref name="who"/> touches the puddle, a barefoot step or a bare hand: <see cref="UrcTunables.PuddleTouchUnits"/> of the mix by tg's touch exposure.</summary>
+    public async DmTask touch_hand(mob_living_carbon who)
+    {
         var pool = (datum_reagents)reagents;
         float touch = min(UrcTunables.PuddleTouchUnits.Value, pool.total_volume);
         if (touch > 0)
-            Waiting.Detach(pool.trans_to(walker, touch, transferred_by: walker, methods: TOUCH));
+            await pool.trans_to(who, touch, transferred_by: who, methods: TOUCH);
     }
 
     // DEVIATION(DV803): a floor puddle shares heat with the air on its tile, as two touching gas mixtures do in tg. Each SSobj
@@ -507,13 +570,45 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
     // DEVIATION(DV804): drinking from a floor puddle. tg has no way to drink off the floor. With an empty active hand and combat
     // mode off, a left click on a puddle kneels for two seconds and takes one gulp, shaped on a cup's self-drink
     // (_cup.dm:114-170): its canconsume checks and messages, one gulp_size of 5 u by INGEST, the swallow message, the drink sound.
+    // DEVIATION(DV833): every empty-hand click on a puddle touches it first; with combat mode on the hand only touches.
     public override async DmTask<object> attack_hand(mob user = null, DmList modifiers = null, params object[] __extra)
     {
         object dot = await base.attack_hand(user, modifiers, __extra);
-        if (Dm.truthy(dot) || user is not mob_living_carbon drinker || Dm.truthy(drinker.combat_mode) || drinker.get_active_held_item() != null)
+        if (Dm.truthy(dot) || user is not mob_living_carbon drinker || drinker.get_active_held_item() != null)
             return dot;
-        await FloorPuddle.Drink(this, drinker);
+        await touch_hand(drinker);
+        if (Dm.truthy(drinker.combat_mode))
+            to_chat(drinker, span_notice(I18n.T("You dip your hand in [].", this)));
+        else
+            await FloorPuddle.Drink(this, drinker);
         return TRUE;
+    }
+
+    // DEVIATION(DV833): a right click with an empty hand touches the puddle. tg's cleanable does nothing on it.
+    public override async DmTask<object> attack_hand_secondary(mob user = null, DmList modifiers = null)
+    {
+        object dot = await base.attack_hand_secondary(user, modifiers);
+        if (Dm.eq(dot, SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN) || user is not mob_living_carbon toucher || toucher.get_active_held_item() != null)
+            return dot;
+        await touch_hand(toucher);
+        to_chat(toucher, span_notice(I18n.T("You dip your hand in [].", this)));
+        return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN;
+    }
+
+    // DEVIATION(DV833): an Alt-click with an empty hand touches the puddle and flicks some of it about; holding an item, it is
+    // refused. Either way tg's loot panel does not open from the puddle (it still opens from the floor beside it).
+    public override async DmTask<object> click_alt(mob user = null, params object[] __extra)
+    {
+        if (user is not mob_living_carbon flicker)
+            return await base.click_alt(user, __extra);
+        if (flicker.get_active_held_item() != null)
+        {
+            balloon_alert(flicker, I18n.T("your hand is full"));
+            return CLICK_ACTION_BLOCKING;
+        }
+        await touch_hand(flicker);
+        await FloorPuddle.Flick(this, flicker);
+        return CLICK_ACTION_SUCCESS;
     }
 
     // DEVIATION(DV798): fire does not burn a puddle away as it does a tg decal (decal.dm:36); like a reagent container's

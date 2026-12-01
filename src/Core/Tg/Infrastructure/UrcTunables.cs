@@ -62,6 +62,10 @@ public static class UrcTunables
     public static readonly Entry BurnEnergyPyrosium = Add("burn.energy.pyrosium", 19.1f, 0, 100, "kJ/u", "pyrosium's energy per unit (ethanol's, a placeholder)");
     public static readonly Entry BloodDryUnitsPerSecond = Add("blood.dry_units_per_second", 0.017f, 0, 1, "u/s", "units a blood splatter loses each second as it dries");
     public static readonly Entry SaltTrampleUnits = Add("salt.trample_units", 0.34f, 0, 10, "u", "salt one running step removes from a salt pile");
+    public static readonly Entry PuddleFlickMinUnits = Add("puddle.flick_min_units", 1, 0, 10, "u", "least an Alt-click flick throws from a puddle");
+    public static readonly Entry PuddleFlickMaxUnits = Add("puddle.flick_max_units", 5, 0, 20, "u", "most it throws; below the least, the least is used");
+    public static readonly Entry PuddleFlickSelfShare = Add("puddle.flick_self_share", 0.25f, 0, 1, "fraction", "part of a flick that splashes back onto the one flicking");
+    public static readonly Entry PuddleFlickTiles = Add("puddle.flick_tiles", 2, 1, 8, "tiles", "surrounding tiles the rest of a flick lands on, at random");
 
     /// <summary>The entry named <paramref name="name"/>, or null.</summary>
     public static Entry Find(string name) => Entries.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
