@@ -111,7 +111,7 @@ public class PuddleIceGameplayTests
         using (world.World.Enter())
         {
             _output.WriteLine($"G2: {ice} -> {Amount(puddle, typeof(datum_reagent_consumable_ice))} u ice; chat: {string.Join(" | ", chat.Where(c => c.Contains("frozen", StringComparison.Ordinal)))}");
-            Assert.Equal(ice, Amount(puddle, typeof(datum_reagent_consumable_ice)), 0.01f);
+            Assert.Equal(ice - obj_effect_decal_cleanable_mixed_spill.Touch, Amount(puddle, typeof(datum_reagent_consumable_ice)), 0.01f); // DV833: the hand touches the puddle first
             Assert.Equal(runtimes, world.World.RuntimeErrorCount);
         }
         Assert.Contains(chat, line => line.Contains("frozen solid", StringComparison.Ordinal));
