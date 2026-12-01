@@ -90,7 +90,9 @@ public class ProtocolV17Tests
         Assert.ThrowsAny<ProtocolException>(() => Codec.Encode(good with { IconX = 33 }));
         Assert.ThrowsAny<ProtocolException>(() => Codec.Encode(good with { Modifiers = (ClickModifiers)8 }));
         Assert.ThrowsAny<ProtocolException>(() => Codec.Encode(good with { OverX = 3 }));                                   // turf coordinates on an id
-        Assert.ThrowsAny<ProtocolException>(() => Codec.Encode(new ActionMessage(1, ActionKind.Click, 7, ClickButton.Left, ClickModifiers.None, null) { TargetKind = TargetKind.Entity, OverKind = TargetKind.Entity, OverTarget = 8 }));
+        // DV832 (version 102): a click may carry an entity or turf Behind in the over fields; a hover may not, nor a click a screen one
+        Assert.ThrowsAny<ProtocolException>(() => Codec.Encode(new ActionMessage(1, ActionKind.Hover, 7, ClickButton.None, ClickModifiers.None, null) { TargetKind = TargetKind.Entity, OverKind = TargetKind.Entity, OverTarget = 8 }));
+        Assert.ThrowsAny<ProtocolException>(() => Codec.Encode(new ActionMessage(1, ActionKind.Click, 7, ClickButton.Left, ClickModifiers.None, null) { TargetKind = TargetKind.Entity, OverKind = TargetKind.Screen, OverTarget = 8 }));
         Assert.ThrowsAny<ProtocolException>(() => Codec.Encode(new ActionMessage(1, ActionKind.Rest, 0, ClickButton.None, ClickModifiers.None, null) { DragTime = 3 }));
         Assert.ThrowsAny<ProtocolException>(() => Codec.Encode(new ActionMessage(1, (ActionKind)14, 0, ClickButton.None, ClickModifiers.None, null))); // kind 14 (version 24's Topic) without its href
 
