@@ -70,6 +70,7 @@ public partial class obj_effect_particle_effect_fluid_foam : obj_effect_particle
     // tg: code/game/objects/effects/effect_system/fluid_spread/effects_foam.dm:63
     public virtual async DmTask kill_foam()
     {
+        await FoamResidue.Land(this); // DEVIATION(DV816): the tile lands its share of the group's floor residue as a puddle.
         SSfoam?.stop_processing(this);
         if (Dm.truthy(spread_bucket))
             SSfoam.cancel_spread(this);
@@ -173,6 +174,7 @@ public partial class obj_effect_particle_effect_fluid_foam : obj_effect_particle
 
         float spt = Dm.min(Dm.num(seconds_per_tick) * SECONDS, lifetime);
         float fraction = (spt * MINIMUM_FOAM_DILUTION) / (Dm.initial(GetType(), (obj_effect_particle_effect_fluid_foam f) => f.lifetime) * Dm.max(MINIMUM_FOAM_DILUTION, group.total_size));
+        FoamResidue.Dose(this, fraction); // DEVIATION(DV816): a mob's dose comes out of the group's floor residue; the dose itself is tg's.
         await (reagents as datum_reagents).expose(foaming, VAPOR, fraction);
         lifetime -= spt;
         return TRUE;
@@ -340,6 +342,7 @@ public partial class datum_effect_system_fluid_spread_foam : datum_effect_system
         if (reagent_scale > 1) // Make room in case we were created by a particularly stuffed payload.
             (foam.reagents as datum_reagents).maximum_volume *= reagent_scale;
         await chemholder.trans_to(foam, chemholder.total_volume, reagent_scale, copy_only: TRUE); // Foam has an amplifying effect on the reagents it is supplied with. This is balanced by the reagents being diluted as the area the foam covers increases.
+        FoamResidue.Start(foam); // DEVIATION(DV816): the group's floor residue starts at the scaled load.
         await foam.add_atom_colour(foamcolor, FIXED_COLOUR_PRIORITY);
         if (result_type != null)
             foam.result_type = result_type;

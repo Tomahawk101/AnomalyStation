@@ -38,6 +38,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - A puddle that freezes now makes its floor ice and can't be drunk; it thaws back to water.
 - What someone throws up now lands in the puddle on the floor, where it can be sampled, mopped or drunk.
 - A gibbed body now leaves the chemicals in its blood on the floor as a puddle.
+- Foam now leaves the liquid it carried as thin puddles when it fades, less what it soaked into people.
 - MetaStation's janitor closet has a floor drain: crowbar the cart on its grate to empty the mop bucket without a mess.
 
 ### Changed
