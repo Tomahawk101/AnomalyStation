@@ -68,11 +68,13 @@ public partial class obj_item_mop : obj_item
         if (!Dm.truthy(clean_succeeded))
             return;
         datum_reagents our_reagents = reagents as datum_reagents;
-        Waiting.NoSleep(our_reagents.expose(cleaned_turf, TOUCH, 10)); //Needed for proper floor wetting.
+        using (UrcSource.Hold()) // DEVIATION(DV827): a mop's floor homes receive only what the stroke removes
+            Waiting.NoSleep(our_reagents.expose(cleaned_turf, TOUCH, 10)); //Needed for proper floor wetting.
         object val2remove = 1;
         if (Dm.truthy(cleaner?.mind))
             val2remove = round(Dm.num(cleaner.mind.get_skill_modifier(typeof(datum_skill_cleaning), SKILL_SPEED_MODIFIER)), 0.1f);
-        Waiting.NoSleep(our_reagents.remove_all(val2remove)); //reaction() doesn't use up the reagents
+        float moved = Waiting.NoSleep(UrcSource.Stroke(our_reagents, cleaned_turf, Dm.num(val2remove))); // DEVIATION(DV827): a mop's floor homes receive only what the stroke removes
+        Waiting.NoSleep(our_reagents.remove_all(Dm.num(val2remove) - moved)); //reaction() doesn't use up the reagents
     }
 }
 

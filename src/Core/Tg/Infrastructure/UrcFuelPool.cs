@@ -23,14 +23,20 @@ public static class UrcFuelPool
     /// <summary>Set while <see cref="Receive"/> or <see cref="Spread"/> makes a pool that they fill themselves, so <see cref="Seed"/> adds nothing.</summary>
     [ThreadStatic] private static bool filling;
 
-    /// <summary>Puts <paramref name="units"/> of <paramref name="reagent"/>'s type, at its holder's temperature, in the pool on <paramref name="tile"/>.</summary>
+    /// <summary>
+    /// Puts up to <paramref name="units"/> of <paramref name="reagent"/>'s type, at its holder's temperature, in the pool on
+    /// <paramref name="tile"/>: what its source gives up (<see cref="UrcSource.GiveUp"/>). Nothing given, no pool.
+    /// </summary>
     public static async DmTask Receive(turf tile, datum_reagent reagent, float units)
     {
+        float temperature = reagent.holder?.chem_temp ?? T20C;
+        units = await UrcSource.GiveUp(reagent, units);
+        if (units <= 0)
+            return;
         var pool = Make(tile);
         var holder = (datum_reagents)pool.reagents;
         holder.maximum_volume = holder.total_volume + units;
-        // DEVIATION(DV828): the pool keeps these units, so the landing does not
-        FloorPuddle.NoteSpent(reagent, Dm.num(await holder.add_reagent(reagent.type, units, reagtemp: reagent.holder?.chem_temp ?? T20C)));
+        await holder.add_reagent(reagent.type, units, reagtemp: temperature);
         await Spread(pool);
         holder.maximum_volume = max(UrcTunables.PuddleCapacity.Value, holder.total_volume);
     }

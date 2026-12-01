@@ -31,15 +31,14 @@ public static class UrcSolids
     };
 
     /// <summary>
-    /// From an exposure: puts <paramref name="units"/> of <paramref name="reagent"/> in its decal on <paramref name="tile"/> and
-    /// notes them as spent from the landing (DV828), if one is open.
+    /// From an exposure: puts up to <paramref name="units"/> of <paramref name="reagent"/> in its decal on <paramref name="tile"/>,
+    /// what its source gives up (<see cref="UrcSource.GiveUp"/>). The decal is tg's look even when nothing is given.
     /// </summary>
     public static async DmTask<obj_effect_decal_cleanable> Receive(turf tile, datum_reagent reagent, float units)
     {
         object data = reagent.holder != null ? await reagent.holder.copy_data(reagent) : reagent.data;
-        var decal = await Receive(tile, DecalFor(reagent), reagent.type, units, data, reagent.holder?.chem_temp);
-        FloorPuddle.NoteSpent(reagent, units);
-        return decal;
+        float? temperature = reagent.holder?.chem_temp;
+        return await Receive(tile, DecalFor(reagent), reagent.type, await UrcSource.GiveUp(reagent, units), data, temperature);
     }
 
     /// <summary>

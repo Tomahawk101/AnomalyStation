@@ -11,16 +11,17 @@ using static Anomaly.Core.Tg.GlobalProcs;
 namespace Anomaly.Server.Tests.Integration;
 
 /// <summary>
-/// DV816 through a real server in MetaStation's janitor closet: a player primes tg's cleaner grenade, drops it and stands in
-/// the foam. tg's foam reaction uses up the grenade's water (and fluorosurfactant), so the foam carries only the space
-/// cleaner, scaled; the player's doses come out of that residue, and what is left of it washes the floor as it lands, so no
-/// water and no space cleaner is left in a puddle.
+/// DV816 through a real server in MetaStation's janitor closet. G1: a player primes a foam grenade of fluorosurfactant and water,
+/// drops it and walks to the closet's far side; the foam carries the water tg's reaction left, scaled, and what it did not dose
+/// into the player lands as puddles when it fades. G2: tg's cleaner grenade, the player standing in the foam; tg's foam reaction
+/// uses up the water, the player's doses come out of the space cleaner, and the little left lands as puddles, under tg's wash
+/// threshold (DV828).
 /// </summary>
 public class FoamResidueGameplayTests(ITestOutputHelper output)
 {
     private const int Second = 20;
 
-    private static readonly Type Water = typeof(datum_reagent_water);
+    private static readonly Type Water = typeof(datum_reagent_water), Cleaner = typeof(datum_reagent_space_cleaner);
 
     private static IEnumerable<turf> Closet()
     {
@@ -34,8 +35,48 @@ public class FoamResidueGameplayTests(ITestOutputHelper output)
         (FloorPuddle.On(t) is { } p ? Dm.num(((datum_reagents)p.reagents).get_reagent_amount(Water)) : 0)
         + (t is turf_open { air: datum_gas_mixture air } ? FloorPuddle.UnitsPerMole * Dm.num(air.moles[typeof(datum_gas_water_vapor)]) : 0));
 
+    private static int Puddles() => Closet().Count(t => FloorPuddle.On(t) != null);
+
+    private static float Share(datum_reagents holder, Type reagent) => Dm.num(holder.get_reagent_amount(reagent)) / holder.total_volume;
+
+    /// <summary>
+    /// The player primes the grenade in hand with the use-in-hand key and drops it, then <paramref name="after"/> runs; the
+    /// group, its start residue and the start shares of water and space cleaner are read from the first foam, and the run
+    /// ends when the last foam is gone (cap 60 s). Returns them with the puddle count at that moment.
+    /// </summary>
+    private static (datum_fluid_group Group, float Start, float Water, float Cleaner, int Puddles) Pop(RealHeadlessWorld w, RealHeadlessWorld.Player p, Action after = null)
+    {
+        w.Run(Second);
+        p.Session.Keybinding(KeybindingCode.ActivateInhand); // prime
+        w.Run(Second / 2);
+        p.Session.Keybinding(KeybindingCode.DropItem);
+        after?.Invoke();
+        datum_fluid_group group = null;
+        float start = 0, water = 0, cleaner = 0;
+        int puddles = 0;
+        for (int tick = 0; tick < 60 * Second; tick++)
+        {
+            w.Run(1);
+            using (w.World.Enter())
+            {
+                var foam = Dm.each<obj_effect_particle_effect_fluid_foam>().FirstOrDefault();
+                if (group == null && foam != null)
+                {
+                    var holder = (datum_reagents)foam.reagents;
+                    (group, start, water, cleaner) = (foam.group, foam.group.dm_residue, Share(holder, Water), Share(holder, Cleaner));
+                }
+                if (group != null && foam == null)
+                {
+                    puddles = Puddles();
+                    break;
+                }
+            }
+        }
+        return (group, start, water, cleaner, puddles);
+    }
+
     [MetaServerFact]
-    public void G1_a_cleaner_grenade_leaves_its_water_less_what_the_player_was_dosed()
+    public void G1_a_water_foam_grenade_leaves_its_water_as_puddles()
     {
         using var w = new RealHeadlessWorld(new LoopbackOptions { Seed = 816, TimeoutSteps = 60000 },
             MapJoinTests.MapConfig("metastation", MetaServer.Folder()), strict: false);
@@ -48,46 +89,65 @@ public class FoamResidueGameplayTests(ITestOutputHelper output)
             me = (mob_living_carbon_human)w.MobOf(p);
             Waiting.NoSleep(me.forceMove(locate(149, 107, 1)));
             Waiting.NoSleep(me.drop_all_held_items());
+            // built as tg's cleaner grenade builds its own (chem_grenade.dm:504), with 10 u fluorosurfactant and 50 u water
+            var grenade = Dm.@new<obj_item_grenade_chem_grenade_cleaner>(me.loc);
+            var (one, two) = ((datum_reagents)((atom)grenade.beakers[1]).reagents, (datum_reagents)((atom)grenade.beakers[2]).reagents);
+            Waiting.NoSleep(one.clear_reagents());
+            Waiting.NoSleep(two.clear_reagents());
+            Waiting.NoSleep(one.add_reagent(typeof(datum_reagent_fluorosurfactant), 10));
+            Waiting.NoSleep(two.add_reagent(Water, 50));
+            Waiting.NoSleep(me.put_in_active_hand(grenade));
+            before = ClosetWater();
+            runtimes = w.World.RuntimeErrorCount;
+        }
+        var (group, start, waterShare, _, puddles) = Pop(w, p, () => NukePullGameplayTests.WalkTo(w, p, 147, 107, 3 * Second));
+        w.Run(Second);
+        using (w.World.Enter())
+        {
+            output.WriteLine($"G1: player at {me.x},{me.y}; a foam seen {group != null}");
+            Assert.NotNull(group);
+            Assert.False(Dm.each<obj_effect_particle_effect_fluid_foam>().Any(), "the foam faded within 60 s");
+            float landed = ClosetWater() - before, startWater = start * waterShare, dosedWater = group.dm_dosed * waterShare;
+            output.WriteLine($"G1: start {start:0.###} u ({startWater:0.###} u water), dosed {group.dm_dosed:0.###} u ({dosedWater:0.###} u water), water landed {landed:0.###} u, {puddles} puddles as the last foam ended");
+            Assert.True(waterShare > 0, "the foam carries water");
+            Assert.Equal(startWater - dosedWater, landed, 0.5f);
+            Assert.True(puddles > 0, "puddles formed as the foam faded");
+            Assert.Equal(runtimes, w.World.RuntimeErrorCount);
+        }
+    }
+
+    [MetaServerFact]
+    public void G2_a_cleaner_grenade_leaves_its_undosed_space_cleaner_in_puddles()
+    {
+        using var w = new RealHeadlessWorld(new LoopbackOptions { Seed = 816, TimeoutSteps = 60000 },
+            MapJoinTests.MapConfig("metastation", MetaServer.Folder()), strict: false);
+        var p = w.Join("Janitor");
+        float before;
+        int runtimes;
+        using (w.World.Enter())
+        {
+            var me = (mob_living_carbon_human)w.MobOf(p);
+            Waiting.NoSleep(me.forceMove(locate(149, 107, 1)));
+            Waiting.NoSleep(me.drop_all_held_items());
             Waiting.NoSleep(me.put_in_active_hand(Dm.@new<obj_item_grenade_chem_grenade_cleaner>(me.loc)));
             before = ClosetWater();
             runtimes = w.World.RuntimeErrorCount;
         }
-        w.Run(Second);
-        p.Session.Keybinding(KeybindingCode.ActivateInhand); // prime
-        w.Run(Second / 2);
-        p.Session.Keybinding(KeybindingCode.DropItem);
-
-        datum_fluid_group group = null;
-        float start = 0, waterShare = 0, cleanerShare = 0;
-        for (int tick = 0; tick < 60 * Second; tick++)
-        {
-            w.Run(1);
-            using (w.World.Enter())
-            {
-                var foam = Dm.locate<obj_effect_particle_effect_fluid_foam>(me.loc);
-                if (group == null && foam != null)
-                {
-                    var holder = (datum_reagents)foam.reagents;
-                    (group, start, waterShare, cleanerShare) = (foam.group, foam.group.dm_residue, Dm.num(holder.get_reagent_amount(Water)) / holder.total_volume,
-                        Dm.num(holder.get_reagent_amount(typeof(datum_reagent_space_cleaner))) / holder.total_volume);
-                }
-                if (group != null && !Dm.each<obj_effect_particle_effect_fluid_foam>().Any())
-                    break;
-            }
-        }
+        var (group, start, waterShare, cleanerShare, puddles) = Pop(w, p);
         w.Run(Second);
         using (w.World.Enter())
         {
             Assert.NotNull(group);
             Assert.False(Dm.each<obj_effect_particle_effect_fluid_foam>().Any(), "the foam faded within 60 s");
-            float landed = ClosetWater() - before, startWater = start * waterShare, dosedWater = group.dm_dosed * waterShare;
-            float cleanerLanded = Closet().Sum(t => FloorPuddle.On(t) is { } puddle ? Dm.num(((datum_reagents)puddle.reagents).get_reagent_amount(typeof(datum_reagent_space_cleaner))) : 0);
-            output.WriteLine($"G1: start {start:0.###} u ({startWater:0.###} u water, {start * cleanerShare:0.###} u space cleaner), doses to the player {group.dm_dosed:0.###} u ({dosedWater:0.###} u water), water landed {landed:0.###} u, space cleaner in puddles {cleanerLanded:0.###} u, {Closet().Count(t => FloorPuddle.On(t) != null)} puddles");
+            float landed = ClosetWater() - before, startCleaner = start * cleanerShare, dosedCleaner = group.dm_dosed * cleanerShare;
+            float cleanerLanded = Closet().Sum(t => FloorPuddle.On(t) is { } puddle ? Dm.num(((datum_reagents)puddle.reagents).get_reagent_amount(Cleaner)) : 0);
+            output.WriteLine($"G2: start {start:0.###} u ({startCleaner:0.###} u space cleaner), doses to the player {group.dm_dosed:0.###} u, water landed {landed:0.###} u, space cleaner in puddles {cleanerLanded:0.###} u over {puddles} puddles");
             Assert.True(group.dm_dosed > 0, "the player stood in the foam and was dosed");
             Assert.Equal(0, waterShare); // tg's foam reaction used the water up
             Assert.Equal(1, cleanerShare, 0.001f);
             Assert.Equal(0, landed, 0.5f);
-            Assert.Equal(0, cleanerLanded, 0.001f);
+            // no tile washed: a wash would have spent the cleaner that landed (DV828)
+            Assert.Equal(Math.Max(0, startCleaner - dosedCleaner), cleanerLanded, 0.05f);
             Assert.Equal(runtimes, w.World.RuntimeErrorCount);
         }
     }

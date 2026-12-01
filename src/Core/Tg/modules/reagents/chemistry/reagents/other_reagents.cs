@@ -308,7 +308,7 @@ public partial class datum_reagent_fuel : datum_reagent
         if (!istype(exposed_turf, typeof(turf)) || isspaceturf(exposed_turf))
             return dot;
 
-        await UrcFuelPool.Receive(exposed_turf, this, Dm.num(reac_volume)); // DEVIATION(DV827): the pool keeps every unit spilled.
+        await UrcFuelPool.Receive(exposed_turf, this, Dm.num(reac_volume)); // DEVIATION(DV827): the pool keeps every unit its source gives up.
         return dot;
     }
 }

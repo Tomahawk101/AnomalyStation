@@ -195,7 +195,7 @@ public class PuddleSpentRuleTests
     [Theory]
     [InlineData(typeof(datum_blood_type_oil))]
     [InlineData(typeof(datum_blood_type_slime))]
-    public void S9_a_non_blood_blood_goes_to_its_splatter_and_not_also_to_the_puddle(Type bloodType)
+    public void S9_a_non_blood_blood_keeps_its_own_form_and_its_splatter_is_only_a_look(Type bloodType)
     {
         var r = Room(8289);
         r.In(() =>
@@ -210,9 +210,12 @@ public class PuddleSpentRuleTests
             var splatter = On<obj_effect_decal_cleanable_blood>();
             float puddled = Puddled(type.reagent_type);
             float pooled = On<obj_effect_decal_cleanable_fuel_pool>() is { } pool ? Dm.num(Holder(pool).get_reagent_amount(type.reagent_type)) : 0;
-            _output.WriteLine($"S9 {bloodType.Name} ({type.reagent_type.Name}): splatter bloodiness {splatter?.bloodiness}, puddle {puddled} u, fuel pool {pooled} u");
+            _output.WriteLine($"S9 {bloodType.Name} ({type.reagent_type.Name}): splatter bloodiness {splatter?.bloodiness}, look only {splatter?.dm_unbacked}, puddle {puddled} u, fuel pool {pooled} u");
             Assert.Equal(50, Dm.num(splatter.bloodiness), 3);
-            Assert.Equal(0, puddled, 4);
+            Assert.Equal(50, splatter.dm_unbacked, 3); // DV828: look only
+            // its own form keeps the units: oil its fuel pool, slime jelly the puddle
+            Assert.Equal(5, pooled + puddled, 4);
+            Assert.Equal(type.reagent_type == typeof(datum_reagent_fuel_oil) ? 5 : 0, pooled, 4);
         });
         r.AssertNoRuntimes();
     }

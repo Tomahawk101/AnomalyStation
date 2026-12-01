@@ -42,7 +42,7 @@ public class NukePullGameplayTests(ITestOutputHelper output)
 
     private static (int X, int Y) Tile(RealHeadlessWorld w, atom a) => In(w, () => ((int)Dm.num(a.x), (int)Dm.num(a.y)));
 
-    private static void WalkTo(RealHeadlessWorld w, RealHeadlessWorld.Player p, double x, double y, int maxTicks = 20 * 20)
+    internal static void WalkTo(RealHeadlessWorld w, RealHeadlessWorld.Player p, double x, double y, int maxTicks = 20 * 20)
     {
         for (int ticks = 0; ticks < maxTicks; ticks++)
         {

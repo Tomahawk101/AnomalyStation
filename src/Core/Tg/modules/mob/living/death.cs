@@ -82,6 +82,7 @@ public partial class mob_living : mob
     {
         drop_bitflags ??= NONE;
         float prev_lying = lying_angle;
+        dm_gibbing = true; // DEVIATION(DV818): gibs hold the body's blood only when the body goes with them
         await spawn_gibs(drop_bitflags);
 
         if (!Dm.truthy(prev_lying))

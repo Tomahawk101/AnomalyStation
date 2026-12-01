@@ -17,6 +17,12 @@ public partial class obj_effect_decal_cleanable_blood_gibs
     public float dm_rot_stock;
 }
 
+public partial class mob_living
+{
+    /// <summary>Set by <c>gib</c>, the path that deletes the body, before it spawns the gibs: only then do they hold its blood (DV818).</summary>
+    public bool dm_gibbing;
+}
+
 // DEVIATION(DV818): rot gives off miasma again, from the rotting thing's own stock, with organic slurry as the rest.
 /// <summary>
 /// In tg at the snapshot rot makes no gas (and when it did, the gas came from nothing). Here a rotting body, a dried gib from a
@@ -44,11 +50,12 @@ public static class UrcRot
 
     /// <summary>
     /// Notes in <paramref name="gib"/> its share of <paramref name="source"/>'s blood: the blood volume over the gibs
-    /// <paramref name="spawner"/> makes, counted as its own loop counts them.
+    /// <paramref name="spawner"/> makes, counted as its own loop counts them. Only while the body is being gibbed away: gibs
+    /// tg spawns from a mob that lives on (a vendor crush, HARS) hold nothing.
     /// </summary>
     public static void NoteGibShare(obj_effect_gibspawner spawner, mob_living source, obj_effect_decal_cleanable_blood_gibs gib)
     {
-        if (source == null)
+        if (source is not { dm_gibbing: true })
             return;
         float count = 0;
         for (int i = 1; i <= Dm.num(length(spawner.gibtypes)); i++)

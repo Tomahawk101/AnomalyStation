@@ -185,9 +185,12 @@ public partial class datum_element_blood_reagent : datum_element
         {
             if (!Dm.truthy(Dm.bitand(blood_type.blood_flags, BLOOD_COVER_TURFS)))
                 return;
+            float units = Waiting.NoSleep(UrcSplatter.Take(source, Dm.num(reac_volume), 0)); // DEVIATION(DV828): real blood's splatter holds what its source gives up
+            if (units <= 0)
+                return; // DEVIATION(DV828): no real blood given, no splatter
             splatter = Dm.@new<obj_effect_decal_cleanable_blood>(exposed_turf, Dm.truthy(Dm.bitand(blood_type.blood_flags, BLOOD_TRANSFER_VIRAL_DATA)) ? data?["viruses"] : null, dna_list);
-            Waiting.NoSleep(splatter.adjust_bloodiness(-Dm.num(splatter.bloodiness) + Dm.num(reac_volume) / BLOOD_TO_UNITS_MULTIPLIER));
-            FloorPuddle.NoteSpent(source, Dm.num(splatter.bloodiness) * BLOOD_TO_UNITS_MULTIPLIER); // DEVIATION(DV828): the new splatter's blood, up to BLOOD_POOL_MAX
+            Waiting.NoSleep(splatter.adjust_bloodiness(-Dm.num(splatter.bloodiness) + units / BLOOD_TO_UNITS_MULTIPLIER));
+            Waiting.NoSleep(UrcSplatter.Added(splatter, source, 0, units)); // DEVIATION(DV828): any other blood's splatter is look only
             return;
         }
 
@@ -195,8 +198,9 @@ public partial class datum_element_blood_reagent : datum_element
         if (Dm.truthy(Dm.bitand(blood_type.blood_flags, BLOOD_COVER_TURFS)))
         {
             float before = Dm.num(splatter.bloodiness);
-            Waiting.NoSleep(splatter.adjust_bloodiness(Dm.num(reac_volume) / BLOOD_TO_UNITS_MULTIPLIER));
-            FloorPuddle.NoteSpent(source, (Dm.num(splatter.bloodiness) - before) * BLOOD_TO_UNITS_MULTIPLIER); // DEVIATION(DV828): what the splatter took, up to BLOOD_POOL_MAX
+            float units = Waiting.NoSleep(UrcSplatter.Take(source, Dm.num(reac_volume), before)); // DEVIATION(DV828): real blood's splatter holds what its source gives up
+            Waiting.NoSleep(splatter.adjust_bloodiness(units / BLOOD_TO_UNITS_MULTIPLIER));
+            Waiting.NoSleep(UrcSplatter.Added(splatter, source, before, units)); // DEVIATION(DV828): any other blood's growth is look only
         }
 
         if (!Dm.truthy(Dm.bitand(blood_type.blood_flags, BLOOD_TRANSFER_VIRAL_DATA)) || !Dm.truthy(data?["viruses"]))

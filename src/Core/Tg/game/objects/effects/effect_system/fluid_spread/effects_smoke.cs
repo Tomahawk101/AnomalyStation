@@ -535,6 +535,7 @@ public partial class datum_effect_system_fluid_spread_smoke_chem : datum_effect_
         object mixcolor = mix_color_from_reagents(chemholder.reagent_list);
         obj_effect_particle_effect_fluid_smoke_chem smoke = Dm.@new(effect_type, start_loc, Dm.@new<datum_fluid_group>(amount)) as obj_effect_particle_effect_fluid_smoke_chem;
         await chemholder.trans_to(smoke, chemholder.total_volume, copy_only: TRUE);
+        UrcSource.StartBudget(smoke); // DEVIATION(DV827): a chemical smoke's floor homes share what the smoke carried
 
         if (Dm.truthy(mixcolor))
             await smoke.add_atom_colour(mixcolor, FIXED_COLOUR_PRIORITY); // give the smoke color, if it has any to begin with

@@ -138,10 +138,13 @@ public static class UrcBurn
         => DrinkContainers.IsDrink(cup) && Dm.truthy(cup.is_open_container()) && !Dm.truthy(Dm.bitand(((datum_reagents)cup.reagents).flags, SEALED_CONTAINER));
 }
 
-// DEVIATION(DV819): a burning puddle or open drink. Each SSobj tick it burns tg's burner amount times burn.rate_multiplier,
-// releases that fuel's energy into its tile's air with oxygen used and CO2 and water vapor made, and a puddle keeps a hotspot
-// sized to carry that energy and lights the puddles beside it. Water or foam on a puddle's tile, or an extinguisher, puts it out.
-// DV827: tg's fuel pool burns the same way, as a floor liquid; going out clears its burning flag, and an empty pool is deleted.
+// DEVIATION(DV819): a burning puddle, open drink or fuel pool burns its fuel by its energy (DV827 for the pool).
+/// <summary>
+/// A burning puddle or open drink. Each SSobj tick it burns tg's burner amount times burn.rate_multiplier, releases that fuel's
+/// energy into its tile's air with oxygen used and CO2 and water vapor made, and a puddle keeps a hotspot sized to carry that
+/// energy and lights the puddles beside it. Water or foam on a puddle's tile, or an extinguisher, puts it out. DV827: tg's fuel
+/// pool burns the same way, as a floor liquid; going out clears its burning flag, and an empty pool is deleted.
+/// </summary>
 [DmPath("/datum/component/urc_burning")]
 public partial class datum_component_urc_burning : datum_component
 {

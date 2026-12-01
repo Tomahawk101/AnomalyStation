@@ -65,6 +65,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - Glowsticks are now tasty treats, give them to your kids!
 - Floor food now rots over time.
 - Throwing something at a floor puddle, blood or other floor mess no longer shows "not ported yet"; it lands as in tg.
+- Mops, foam and smoke no longer multiply spilled fuel or solids; gibs from someone still alive hold no blood.
 
 ## [1.19.0-pre-alpha] - 2026-11-29
 

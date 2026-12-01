@@ -229,6 +229,9 @@ public static class FloorPuddle
         // DEVIATION(DV828): only the units tg's tile effect turned into something else leave the landing.
         foreach (var (type, units) in spent ?? [])
             await source.remove_reagent(type, min(units, Dm.num(source.get_reagent_amount(type))));
+        // DEVIATION(DV827): fuel never joins a puddle; what is still in the landing goes to the tile's pool.
+        foreach (var fuel in Dm.each<datum_reagent_fuel>(source.reagent_list).ToArray())
+            await UrcFuelPool.Receive(floor, fuel, Dm.num(fuel.volume));
         await ToSolidDecals(source, floor);
         if (source.total_volume <= 0)
             return true;
@@ -258,11 +261,7 @@ public static class FloorPuddle
     {
         // DEVIATION(DV830): a solid with its own decal lands in that decal, never in the puddle.
         foreach (var solid in Dm.each_cast<datum_reagent>(source.reagent_list).Where(r => UrcSolids.DecalFor(r) != null).ToArray())
-        {
-            float units = Dm.num(solid.volume);
-            await UrcSolids.Receive(floor, solid, units);
-            await source.remove_reagent(solid.type, units);
-        }
+            await UrcSolids.Receive(floor, solid, Dm.num(solid.volume));
     }
 
     /// <summary>
