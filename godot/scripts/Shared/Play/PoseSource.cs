@@ -278,7 +278,7 @@ public sealed class PoseSource : IPoseSource
         track.Drift = null;
         track.FlightEnd = ((float)fx, (float)fy, arc.Z);
         track.HadFlight = true;
-        track.Lift = (float)(fl * TileSpace.LevelHeight / FlightArc.PixelsPerTile);
+        track.Lift = (float)(fl * WorldScale.WallHeight / FlightArc.PixelsPerTile);
         byte yaw = entity.HasPos ? state.Yaw : BillboardMath.YawOfDir(state.Dir);
         pose = new RenderPose((float)fx, (float)fy, arc.Z, state.Dir, yaw, state.Posture);
         return true;

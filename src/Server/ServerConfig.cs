@@ -120,6 +120,15 @@ public sealed class ServerConfig
     public float WallHeight { get; init; } = Anomaly.Core.Tg.LevelHeight.DefaultMetres;
 
     /// <summary>
+    /// DEVIATION(DV820): the storey option (key <c>storey</c>: <c>off</c>, <c>A</c>, <c>C</c> or <c>B</c>, <see cref="Anomaly.Protocol.Storeys"/>), which sets
+    /// <see cref="WallHeight"/> to its room height and <see cref="LevelSpacing"/> to its larger level spacing in place of the <c>wall_height</c> setting.
+    /// </summary>
+    public string Storey { get; init; } = Anomaly.Protocol.Storeys.Off;
+
+    /// <summary>DV820: one level's floor to the next, metres; null for <see cref="WallHeight"/> (no deck).</summary>
+    public float? LevelSpacing { get; init; }
+
+    /// <summary>
     /// DV96 (the owner, 2026-11-20): the share of tg's spread an aimed shot's cone keeps, 0 to 2 (key <c>spread_scale</c>; 1 is tg's); the world's
     /// <c>ShotSpread</c>.
     /// </summary>
@@ -449,6 +458,7 @@ public sealed class ServerConfig
         ["airflow_radius"] = ("airflow_radius", Kind.Int),
         ["move_speed_scale"] = ("move_speed_scale", Kind.Text),
         ["wall_height"] = ("wall_height", Kind.Text),
+        ["storey"] = ("storey", Kind.Text),
         ["spread_scale"] = ("spread_scale", Kind.Text),
         ["dev_commands"] = ("dev_commands", Kind.Flag),
         ["run_delay"] = ("run_delay", Kind.Text),
@@ -652,6 +662,21 @@ public sealed class ServerConfig
             error = string.Create(CultureInfo.InvariantCulture, $"--wall-height expects metres from {Anomaly.Core.Tg.LevelHeight.MinMetres} to {Anomaly.Core.Tg.LevelHeight.MaxMetres}, got '{wallText}'");
             return null;
         }
+        string storey = d.Storey;
+        float? levelSpacing = d.LevelSpacing;
+        if (values.TryGetValue("storey", out string storeyText))
+        {
+            // DEVIATION(DV820): a storey option's heights replace the wall height
+            if (string.Equals(storeyText, Anomaly.Protocol.Storeys.Off, StringComparison.OrdinalIgnoreCase))
+                storey = Anomaly.Protocol.Storeys.Off;
+            else if (Anomaly.Protocol.Storeys.Options.TryGetValue(storeyText, out var heights))
+                (storey, wallHeight, levelSpacing) = (storeyText.ToUpperInvariant(), heights.Room, heights.Spacing);
+            else
+            {
+                error = $"--storey expects off, A, C or B, got '{storeyText}'";
+                return null;
+            }
+        }
         float spreadScale = d.SpreadScale;
         if (values.TryGetValue("spread_scale", out string spreadText)
             && (!float.TryParse(spreadText, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out spreadScale) || !Anomaly.Core.Tg.ShotSpread.IsValid(spreadScale)))
@@ -765,6 +790,8 @@ public sealed class ServerConfig
             AirflowRadius = airflowRadius,
             MoveSpeedScale = scale,
             WallHeight = wallHeight,
+            Storey = storey,
+            LevelSpacing = levelSpacing,
             SpreadScale = spreadScale,
             RunDelay = runDelay,
             WalkDelay = walkDelay,

@@ -44,7 +44,7 @@ public partial class FireVolume : MeshInstance3D
             MaterialOverride = Material(),
             Mesh = _mesh,
             CastShadow = ShadowCastingSetting.Off,
-            Position = new Vector3(0, TileSpace.LevelHeight / 2f, 0),
+            Position = new Vector3(0, WorldScale.WallHeight / 2f, 0),
         };
         parent.AddChild(fire);
         fire.Set(Stage.Light, DefaultTint, 1f);
@@ -94,7 +94,7 @@ public partial class FireVolume : MeshInstance3D
         {
             if (sparkle <= 0 && !lightning && fusion <= 0)
                 return;
-            var air = new Vector3(TileSpace.TileSize, TileSpace.LevelHeight, TileSpace.TileSize);
+            var air = new Vector3(TileSpace.TileSize, WorldScale.WallHeight, TileSpace.TileSize);
             _extras = new MeshInstance3D
             {
                 Name = "Extras",
@@ -140,7 +140,7 @@ public partial class FireVolume : MeshInstance3D
     // The box and the shader follow the wall height, an option set when a game scene starts.
     private static ShaderMaterial Material()
     {
-        var air = new Vector3(TileSpace.TileSize, TileSpace.LevelHeight, TileSpace.TileSize);
+        var air = new Vector3(TileSpace.TileSize, WorldScale.WallHeight, TileSpace.TileSize);
         if (_material != null && _mesh.Size == air + Vector3.One * (2 * Overlap))
             return _material;
         _mesh = new BoxMesh { Size = air + Vector3.One * (2 * Overlap) };

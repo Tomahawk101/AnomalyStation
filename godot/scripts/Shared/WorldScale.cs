@@ -81,6 +81,7 @@ public static class WorldScale
     public const float MaxItemScale = 1f;
 
     private static float _wallHeight = DefaultWallHeight;
+    private static float _levelSpacing = DefaultWallHeight;
     private static float _eyeHeight = DefaultEyeHeight;
     private static float _itemScale = DefaultItemScale;
 
@@ -154,8 +155,17 @@ public static class WorldScale
     /// <summary>The height of a table's top above the floor, metres (<see cref="TableTopHeight"/>, D157).</summary>
     public static float TableTop => TableTopHeight;
 
-    /// <summary>Metres from a level's floor to its ceiling (and to the floor of the level above).</summary>
+    /// <summary>Metres from a level's floor to its ceiling (and to the floor of the level above unless <see cref="LevelSpacing"/> is larger).</summary>
     public static float WallHeight => _wallHeight;
+
+    /// <summary>
+    /// DEVIATION(DV820): metres from one level's floor to the next, the server's (protocol 102): the wall height, or more under a storey option, which
+    /// leaves a deck between a room's ceiling and the floor above. <see cref="TileSpace.LevelHeight"/> reports it.
+    /// </summary>
+    public static float LevelSpacing => _levelSpacing;
+
+    /// <summary>DV820: true when there is a deck between a room's ceiling and the floor above.</summary>
+    public static bool HasDeck => _levelSpacing > _wallHeight;
 
     /// <summary>The height (metres above the floor) of a light fixture's centre, and of the shadowed lights the light layer places.</summary>
     public static float LampHeight => _wallHeight * LampShare;
@@ -186,12 +196,21 @@ public static class WorldScale
     {
         if (!IsValidWallHeight(metres))
             return false;
-        _wallHeight = metres;
+        _wallHeight = _levelSpacing = metres;
         return true;
     }
 
-    /// <summary>Back to <see cref="DefaultWallHeight"/>.</summary>
-    public static void ResetWallHeight() => _wallHeight = DefaultWallHeight;
+    /// <summary>DV820: sets the level spacing (after <see cref="SetWallHeight"/>); false (and nothing changed) when it is under the wall height or over <see cref="MaxWallHeight"/>.</summary>
+    public static bool SetLevelSpacing(float metres)
+    {
+        if (!IsValidWallHeight(metres) || metres < _wallHeight)
+            return false;
+        _levelSpacing = metres;
+        return true;
+    }
+
+    /// <summary>Back to <see cref="DefaultWallHeight"/>, the level spacing too.</summary>
+    public static void ResetWallHeight() => _wallHeight = _levelSpacing = DefaultWallHeight;
 
     /// <summary>Reads a height in metres (invariant culture, <c>2</c> or <c>2.4</c>) that <see cref="SetWallHeight"/> would take.</summary>
     public static bool TryParseWallHeight(string text, out float metres)

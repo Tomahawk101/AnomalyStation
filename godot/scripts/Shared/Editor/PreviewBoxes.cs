@@ -74,6 +74,6 @@ public static class PreviewBoxes
     {
         float floor = TileSpace.WorldY(z), west = (x - 1) * TileSpace.TileSize, south = -(y - 1) * TileSpace.TileSize;
         return new PreviewBox(west - Edge, floor - (closed ? Edge : Layer), south - TileSpace.TileSize - Edge,
-            west + TileSpace.TileSize + Edge, floor + (closed ? TileSpace.LevelHeight + OverTop : Layer), south + Edge, true);
+            west + TileSpace.TileSize + Edge, floor + (closed ? WorldScale.WallHeight + OverTop : Layer), south + Edge, true);
     }
 }

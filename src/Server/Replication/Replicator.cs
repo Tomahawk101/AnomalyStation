@@ -674,6 +674,7 @@ public sealed partial class Replicator : IReplicator
                 grid.LinkedBelowLevels.Add(z);
         grid.Look = MapLookOf(_world);
         grid.WallHeightMillimetres = (int)Math.Round(LevelHeight.Of(_world).Metres * 1000f); // protocol 91: the clients build their world with it
+        grid.LevelSpacingMillimetres = (int)Math.Round(LevelHeight.Of(_world).SpacingMetres * 1000f); // protocol 102 (DV820)
         return grid;
     }
 

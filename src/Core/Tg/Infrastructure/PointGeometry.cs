@@ -27,7 +27,7 @@ public static class PointGeometry
         double cx = Dm.num(tile.x) * ShotGeometry.PixelsPerTile, cy = Dm.num(tile.y) * ShotGeometry.PixelsPerTile;
         // DEVIATION(DV393): a target on another level of the stack (seen through open space, or the floor over the pointer): its floor's height over the
         // pointer's, whose eye the aim starts at; the arrow, on the pointer's tile as in tg, is drawn that far up or down
-        double floor = get_turf(pointer) is turf own ? (Dm.num(tile.z) - Dm.num(own.z)) * ShotGeometry.CeilingPixels : 0;
+        double floor = get_turf(pointer) is turf own ? (Dm.num(tile.z) - Dm.num(own.z)) * ShotGeometry.LevelPixels : 0; // DV820
         double t;
         switch (target)
         {
@@ -149,7 +149,7 @@ public static class PointGeometry
         for (int level = ownZ; level != targetZ; level += step)
         {
             // the floor of the higher of the two levels, over the pointer's floor
-            double plane = (step > 0 ? level + 1 - ownZ : level - ownZ) * ShotGeometry.CeilingPixels;
+            double plane = (step > 0 ? level + 1 - ownZ : level - ownZ) * ShotGeometry.LevelPixels; // DV820
             t = (plane - eh) / dh;
             int cx = (int)Math.Floor((ex + dx * t) / ShotGeometry.PixelsPerTile + 0.5), cy = (int)Math.Floor((ey + dy * t) / ShotGeometry.PixelsPerTile + 0.5);
             turf lower = locate(cx, cy, step > 0 ? level : level - 1) as turf, upper = locate(cx, cy, step > 0 ? level + 1 : level) as turf;

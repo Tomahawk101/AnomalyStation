@@ -49,7 +49,7 @@ void fragment() {
         if (sheet != null)
             material.SetShaderParameter("sheet", sheet);
         // a box a hair over the tile and the level, so a wall's faces do not fight the static's
-        _multi.Mesh = new BoxMesh { Size = new Vector3(TileSpace.TileSize * 1.01f, TileSpace.LevelHeight * 1.01f, TileSpace.TileSize * 1.01f), Material = material };
+        _multi.Mesh = new BoxMesh { Size = new Vector3(TileSpace.TileSize * 1.01f, WorldScale.WallHeight * 1.01f, TileSpace.TileSize * 1.01f), Material = material };
         Multimesh = _multi;
         CastShadow = ShadowCastingSetting.Off;
     }
@@ -79,7 +79,7 @@ void fragment() {
                 int bit = System.Numerics.BitOperations.TrailingZeroCount(mask);
                 mask &= mask - 1;
                 int x = chunk.Key.X + bit % 8, y = chunk.Key.Y + bit / 8;
-                var origin = new Vector3(TileSpace.WorldX(x), TileSpace.WorldY(chunk.Key.Z) + TileSpace.LevelHeight * 0.5f, TileSpace.WorldZ(y));
+                var origin = new Vector3(TileSpace.WorldX(x), TileSpace.WorldY(chunk.Key.Z) + WorldScale.WallHeight * 0.5f, TileSpace.WorldZ(y));
                 _multi.SetInstanceTransform(i++, new Transform3D(Basis.Identity, origin));
             }
         }

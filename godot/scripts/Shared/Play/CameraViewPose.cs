@@ -25,7 +25,7 @@ public static class CameraViewPose
         int dy = ((dir & 1) != 0 ? 1 : 0) - ((dir & 2) != 0 ? 1 : 0);
         float wx = TileSpace.WorldX(x) + dx * WallOffset;
         float wz = TileSpace.WorldZ(y) - dy * WallOffset; // north is -Z
-        float wy = TileSpace.WorldY(z) + TileSpace.LevelHeight * HeightShare;
+        float wy = TileSpace.WorldY(z) + WorldScale.WallHeight * HeightShare;
         return (wx, wy, wz, TileSpace.DirYaw(Opposite(dir)), dir == 0 ? 0f : Pitch);
     }
 

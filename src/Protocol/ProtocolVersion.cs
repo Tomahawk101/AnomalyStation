@@ -225,7 +225,9 @@ public static class ProtocolVersion
     /// Version 101, also (DV703): the own motion parameters' handhold flags byte has bit 8, Turn around's ask to turn the own view
     /// (<c>MotionParams.TurnSeq</c>, <c>TurnYaw</c>), a number and a compass yaw after the pulled world id; the radial's Turn around (a
     /// ContextPick) on a standing body.
-    public const ushort Current = 101;
+    /// Version 102 (DV820; Codec.V102.cs): MapGrid ends with the level spacing after the wall height (<see cref="MapGrid.LevelSpacingMillimetres"/>),
+    /// one level's floor to the next, which a storey option sets above the room's height.
+    public const ushort Current = 102;
 
     /// <summary>The length of <see cref="Magic"/>.</summary>
     public const int MagicLength = 4;

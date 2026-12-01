@@ -25,7 +25,7 @@ public static class PhotoPose
     {
         float dx = TileSpace.WorldX(x) - eyeX;
         float dz = TileSpace.WorldZ(y) - eyeZ;
-        float dy = TileSpace.WorldY(z) + TileSpace.LevelHeight * 0.5f - eyeY;
+        float dy = TileSpace.WorldY(z) + WorldScale.WallHeight * 0.5f - eyeY;
         float flat = MathF.Sqrt(dx * dx + dz * dz);
         float yaw, pitch, distance;
         if (flat < TileSpace.TileSize * 0.5f)
