@@ -159,6 +159,12 @@ public static class FloorPuddle
             to_chat(drinker, span_warning(I18n.T("[] is empty!", puddle)));
             return;
         }
+        // DEVIATION(DV812): a frozen puddle cannot be drunk.
+        if (pool.total_volume - Dm.num(pool.get_reagent_amount(typeof(datum_reagent_consumable_ice))) <= CHEMICAL_VOLUME_ROUNDING)
+        {
+            to_chat(drinker, span_warning(I18n.T("[] is frozen solid.", puddle)));
+            return;
+        }
         string covered = Dm.truthy(drinker.is_mouth_covered(ITEM_SLOT_HEAD)) ? "headgear" : Dm.truthy(drinker.is_mouth_covered(ITEM_SLOT_MASK)) ? "mask" : null;
         if (covered != null)
         {
@@ -381,6 +387,9 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
                 dried = 0;
             Waiting.Detach(evaporate(floor, dried, water));
         }
+        // DEVIATION(DV812): a frozen puddle keeps its floor slippery as a water puddle keeps it wet (DV805): ice at or below 0 C, as tg's wet floor splits it (wet_floor.dm:129-138).
+        if (Dm.num(pool.get_reagent_amount(typeof(datum_reagent_consumable_ice))) > CHEMICAL_VOLUME_ROUNDING)
+            Waiting.Detach(floor.MakeSlippery(Dm.num(floor.GetTemperature()) <= T0C ? TURF_WET_ICE : TURF_WET_WATER, min_wet_time: 3 * SECONDS, wet_time_to_add: 0));
         float heat_capacity = Dm.num(pool.heat_capacity());
         if (heat_capacity <= 0 || abs(Dm.num(air.temperature) - pool.chem_temp) <= MINIMUM_TEMPERATURE_DELTA_TO_CONSIDER)
             return null;
