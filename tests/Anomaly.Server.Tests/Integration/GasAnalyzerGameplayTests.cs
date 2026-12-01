@@ -107,7 +107,7 @@ public class GasAnalyzerGameplayTests(ITestOutputHelper output)
         Assert.Equal("GasAnalyzer", window.Interface);
         UiValue mix = window.Merged.Arr("gasmixes").Single();
         Assert.True(mix.Num("total_moles") > 0);
-        Assert.Equal(20, window.Merged.Arr("gasInfo").Count); // the handbook rides in the static data
+        Assert.Equal(22, window.Merged.Arr("gasInfo").Count); // the handbook rides in the static data; DV843: tg's 20 gases and the port's chlorine and fluorine
         Assert.True(window.Merged.Arr("reactionInfo").Count >= 23);
         UiNode content = Shown(window.Window);
         Assert.Equal(500, windows.Get(window.Window).Context.WindowWidth);

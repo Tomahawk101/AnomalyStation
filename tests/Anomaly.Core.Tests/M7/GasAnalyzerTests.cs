@@ -140,7 +140,7 @@ public class GasAnalyzerTests
             Assert.Equal("credits", Dm.str(data["moneyName"]));
             DmList gases = (DmList)data["gasInfo"];
             DmList reactions = (DmList)data["reactionInfo"];
-            Assert.Equal((float)GAS_TYPE_COUNT, gases.len);
+            Assert.Equal((float)(GAS_TYPE_COUNT + UrcGases.GasTypeCount), gases.len); // DV843: tg's gases and the port's chlorine and fluorine
             Assert.Equal(Dm.each(valid_subtypesof(typeof(datum_gas_reaction))).Count(), (int)reactions.len);
 
             DmList oxygen = Dm.each(gases).OfType<DmList>().First(g => Dm.str(g["id"]) == "o2");
@@ -256,7 +256,7 @@ public class GasAnalyzerTests
         using JsonDocument doc = JsonDocument.Parse(open.Json);
         JsonElement payload = doc.RootElement.GetProperty("payload");
         Assert.Equal("GasAnalyzer", payload.GetProperty("config").GetProperty("interface").GetProperty("name").GetString());
-        Assert.Equal(GAS_TYPE_COUNT, payload.GetProperty("static_data").GetProperty("gasInfo").GetArrayLength());
+        Assert.Equal(GAS_TYPE_COUNT + UrcGases.GasTypeCount, payload.GetProperty("static_data").GetProperty("gasInfo").GetArrayLength()); // DV843: with chlorine and fluorine
         r.AssertNoRuntimes();
     }
 }
