@@ -66,6 +66,8 @@ public partial class MapRenderer
         int diagonals = p.Shape == RenderKind.FullWindow ? BlockFaces.DiagonalsOf(p.X, p.Y, p.Z, sameKind) : 0;
         bool window = p.Shape == RenderKind.FullWindow;
         bool up = window && WindowStacked(p.X, p.Y, p.Z), down = window && WindowStacked(p.X, p.Y, p.Z - 1);
+        // DEVIATION(DV825): a window joined to the one above it is drawn through the deck's height, its side faces stretched to the floor above
+        Basis sides = Basis.Identity.Scaled(new Vector3(1f, BlockFaces.BlockHeight(up, WorldScale.WallHeight, WorldScale.LevelSpacing) / WorldScale.WallHeight, 1f));
         foreach (byte face in BlockFaces.Sides)
         {
             if ((covered & face) != 0)
@@ -76,7 +78,7 @@ public partial class MapRenderer
             (int dx, int dy) = face switch { ByondDirConst.North => (0, 1), ByondDirConst.South => (0, -1), ByondDirConst.East => (1, 0), _ => (-1, 0) };
             if (p.Shape != RenderKind.FalseWall)
                 at -= new Vector3(dx, 0, -dy) * WallInset;
-            AddBlockFace(record, basis, at, BlockFaces.PartOf(face), FacePicture(record, face, joined, ownId, window ? FaceStack(p, face, up, down) : 0, diagonals), Pane(record));
+            AddBlockFace(record, window ? sides : basis, at, BlockFaces.PartOf(face), FacePicture(record, face, joined, ownId, window ? FaceStack(p, face, up, down) : 0, diagonals), Pane(record));
         }
         // the top a hair over the ceiling's plane, which it would fight: from below the ceiling hides it, from above it shows; a window joined to the one above has none
         // a step's inner corner: the top (the rim under it) is framed toward a joined neighbour that goes on up (down) a level
@@ -124,10 +126,10 @@ public partial class MapRenderer
             | (there(p.X + 1, p.Y, p.Z) ? ByondDirConst.East : 0) | (there(p.X - 1, p.Y, p.Z) ? ByondDirConst.West : 0);
 
     // A full-tile window at (x, y, z) joined to a window straight above it: the levels are linked and the upper one stands on open space, no floor or plating between
-    // them (the owner, 2026-11-10).
+    // them (the owner, 2026-11-10); DV826: under a storey option on a floor too (BlockFaces.JoinsAbove).
     private bool WindowStacked(int x, int y, int z)
         => z >= 1 && z < _levels && InMap(x, y, z) && _replica.IsLinkedBelow(z + 1) && _plan.Index.Windows.Contains((x, y, z)) && _plan.Index.Windows.Contains((x, y, z + 1))
-            && KindOf(_replica.TurfTypeIndexAt(x, y, z + 1)) == TurfKind.Void;
+            && BlockFaces.JoinsAbove(KindOf(_replica.TurfTypeIndexAt(x, y, z + 1)), WorldScale.HasDeck);
 
     // The flag a pod door's instance carries in its joints channel (a pod door has no arms) when it rolls up into the level above: prop_atlas.gdshaderinc.
     private const int PodDoorRollsUp = 1;

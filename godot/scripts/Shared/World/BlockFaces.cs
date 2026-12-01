@@ -162,6 +162,19 @@ public static class BlockFaces
         return Stacked(InnerCorners(FaceJunction(junction, face), face, junction, diagonals), face, bits);
     }
 
+    /// <summary>
+    /// Whether a full-tile window joins the full-tile window straight above it on a linked level: when the upper one stands on open space, and
+    /// (DEVIATION(DV826)) under a storey option that leaves a deck (<paramref name="deck"/>) also when it stands on a floor, the floor's layers then drawn
+    /// inside the glass (<see cref="DeckLook.Glass"/>).
+    /// </summary>
+    public static bool JoinsAbove(TurfKind upperTurf, bool deck) => upperTurf == TurfKind.Void || deck && upperTurf == TurfKind.Open;
+
+    /// <summary>
+    /// DEVIATION(DV825): how tall a full-tile window's block is drawn: a window joined to the one above it runs from its floor to the floor above (the level
+    /// spacing), so the pane carries on through the deck's height; any other the room's height.
+    /// </summary>
+    public static float BlockHeight(bool joinedAbove, float roomHeight, float levelSpacing) => joinedAbove ? levelSpacing : roomHeight;
+
     /// <summary>The BYOND direction bit of a cardinal tile offset.</summary>
     public static int DirOf(int dx, int dy) => dy > 0 ? ByondDirConst.North : dy < 0 ? ByondDirConst.South : dx > 0 ? ByondDirConst.East : dx < 0 ? ByondDirConst.West : 0;
 
