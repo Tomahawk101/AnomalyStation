@@ -303,6 +303,74 @@ public class UrcAcidTests
         r.AssertNoRuntimes();
     }
 
+    // tg's decal deletes itself on a closed turf (decal.dm, NeverShouldHaveComeHere), so waste leaves no goo on a wall; the wall's
+    // coat has no feed and decays as tg's.
+    [Fact]
+    public void A8b_waste_thrown_at_a_wall_leaves_a_coat_that_decays_as_in_tg()
+    {
+        var r = Room(8457);
+        var wall = r.In(() => (turf)Waiting.NoSleep(Floor(X + 1).ChangeTurf(typeof(turf_closed_wall))));
+        r.In(() =>
+        {
+            var beaker = Beaker(Floor(), (Waste, 5));
+            Waiting.NoSleep(beaker.splash_reagents(wall, null, was_thrown: TRUE));
+            qdel(beaker);
+            int goos = Tiles().Sum(t => Dm.each<obj_effect_decal_cleanable_greenglow_waste>(t.contents).Count(g => !QDELETED(g)));
+            _output.WriteLine($"A8b: waste goo in the room: {goos}; wall {Show(wall)}; floor {Show(Floor())}");
+            Assert.Equal(0, goos);
+            Assert.Equal(5, CoatUnits(wall), 2);
+            Assert.False(UrcAcid.Fed(Coat(wall)));
+        });
+        int seconds = 0;
+        while (seconds < 60 && r.In(() => Coat(wall)) != null)
+        {
+            r.Step(Second);
+            seconds++;
+            r.In(() => _output.WriteLine($"A8b: {seconds} s: wall {Show(wall)}"));
+        }
+        r.In(() =>
+        {
+            _output.WriteLine($"A8b: the wall's coat lasted {seconds} s");
+            Assert.Null(Coat(wall));
+            Assert.InRange(seconds, 1, 10);
+        });
+        r.AssertNoRuntimes();
+    }
+
+    // A misc turf (asteroid) is no floor that holds puddles: the waste's goo forms there and the coat stays tg's and decays (the
+    // goo's units and the coat's are then a copy, PF2's old limit, off floors only).
+    [Fact]
+    public void A8c_waste_splashed_on_asteroid_leaves_its_goo_and_a_coat_that_decays_as_in_tg()
+    {
+        var r = Room(8458);
+        var rock = r.In(() => (turf)Waiting.NoSleep(Floor(X + 1).ChangeTurf(typeof(turf_open_misc_asteroid))));
+        obj_effect_decal_cleanable_greenglow_waste goo = null;
+        r.In(() =>
+        {
+            var beaker = Beaker(Floor(), (Waste, 5));
+            Waiting.NoSleep(beaker.splash_reagents(rock));
+            qdel(beaker);
+            goo = Dm.locate<obj_effect_decal_cleanable_greenglow_waste>(rock);
+            _output.WriteLine($"A8c: goo {Amount(goo, Waste):0.00} u; asteroid {Show(rock)}");
+            Assert.False(UrcAcid.Fed(Coat(rock)));
+        });
+        int seconds = 0;
+        while (seconds < 60 && r.In(() => Coat(rock)) != null)
+        {
+            r.Step(Second);
+            seconds++;
+            r.In(() => _output.WriteLine($"A8c: {seconds} s: asteroid {Show(rock)}"));
+        }
+        r.In(() =>
+        {
+            _output.WriteLine($"A8c: the asteroid's coat lasted {seconds} s; goo {Amount(goo, Waste):0.00} u");
+            Assert.Equal(5, Amount(goo, Waste), 2);
+            Assert.Null(Coat(rock));
+            Assert.InRange(seconds, 1, 10);
+        });
+        r.AssertNoRuntimes();
+    }
+
     [Fact]
     public void A9_acid_that_spreads_keeps_every_tile_it_covers_coated_from_its_own_puddle()
     {

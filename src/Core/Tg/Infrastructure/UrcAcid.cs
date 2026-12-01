@@ -65,8 +65,11 @@ public static class UrcAcid
                 Waiting.NoSleep(holder.remove_reagent(acid.type, Dm.num(acid.volume) * share));
     }
 
-    /// <summary>Whether <paramref name="coat"/> is fed: on a turf whose feed holds acid, or has held it since the coat read it.</summary>
-    public static bool Fed(datum_component_acid coat) => coat.parent is turf tile && (coat.dm_fed || Units(tile) > 0);
+    /// <summary>
+    /// Whether <paramref name="coat"/> is fed: on a floor that holds puddles (<see cref="StaysLiquid"/>) whose feed holds acid, or
+    /// has held it since the coat read it. Elsewhere (a misc turf with waste goo on it) the coat is tg's.
+    /// </summary>
+    public static bool Fed(datum_component_acid coat) => coat.parent is turf tile && StaysLiquid(tile) && (coat.dm_fed || Units(tile) > 0);
 
     /// <summary>
     /// For a fed <paramref name="coat"/>'s set_volume: a decrease to <paramref name="newVolume"/> is taken from the feed; then the
