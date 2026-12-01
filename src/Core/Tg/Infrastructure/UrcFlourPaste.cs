@@ -109,6 +109,14 @@ public partial class datum_component_urc_paste_coat : datum_component
     public void wear_off()
     {
         var item = (obj_item)parent;
+        // DV842: tg's set_embed deletes the current embed without taking the item out of the limb, so a coat on an embedded
+        // item lasts until a timer ends after it has come out
+        if (coat_embed?.owner != null && item.embed_data == coat_embed)
+        {
+            timer = null;
+            start_timer();
+            return;
+        }
         if (item.embed_data == coat_embed)
         {
             item.set_embed(old_embed);

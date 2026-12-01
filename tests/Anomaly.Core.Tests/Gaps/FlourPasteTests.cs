@@ -307,4 +307,53 @@ public class FlourPasteTests
         });
         r.AssertNoRuntimes();
     }
+
+    [Fact]
+    public void K12_a_coat_on_an_embedded_crowbar_lasts_until_it_is_plucked_out_and_a_timer_passes()
+    {
+        var r = Room(84212);
+        var medic = r.Join(X, Y, "Medic");
+        var victim = r.Dummy(X + 1, Y);
+        r.Step(Second);
+        var crowbar = r.In(() => CrowbarOnTable());
+        string name = r.In(() => crowbar.name);
+        r.In(() =>
+        {
+            Smear(crowbar);
+            Assert.Equal(TRUE, Waiting.NoSleep(crowbar.force_embed(victim, BODY_ZONE_L_ARM)));
+            // no pain rolls, and it does not fall out by itself (tg's default fall_chance), so it stays until it is plucked
+            var embed = (datum_embedding)crowbar.get_embed();
+            embed.pain_chance = 0;
+            embed.fall_chance = 0;
+            Waiting.NoSleep(medic.put_in_active_hand(Dm.@new<obj_item_wirecutters>(medic.loc)));
+            medic.zone_selected = BODY_ZONE_L_ARM;
+        });
+        r.Step(60 * Second + 2);
+        r.In(() =>
+        {
+            var embed = (datum_embedding)crowbar.get_embed();
+            _output.WriteLine($"K12: 60 s after the coat \"{crowbar.name}\" in {crowbar.loc?.GetType().Name}, embed {embed?.GetType().Name}, owner {embed?.owner != null}");
+            Assert.Same(victim, crowbar.loc);
+            Assert.Same(victim, embed.owner);
+            Assert.IsType<datum_embedding_sticky_tape>(embed);
+            Assert.Equal($"sticky {name}", crowbar.name);
+        });
+        r.Command(() => ClientSeam.Click(medic.client, victim, "left=1;button=left"));
+        r.Step(6 * Second);
+        r.In(() =>
+        {
+            _output.WriteLine($"K12: plucked into the medic's hand {Dm.@in(crowbar, medic.held_items)}; \"{crowbar.name}\"; limb embeds {LAZYLEN(((obj_item_bodypart)victim.get_bodypart(BODY_ZONE_L_ARM)).embedded_objects)}");
+            Assert.True(Dm.@in(crowbar, medic.held_items), "the wirecutters plucked the crowbar into the medic's hand");
+            Assert.Equal(0f, LAZYLEN(((obj_item_bodypart)victim.get_bodypart(BODY_ZONE_L_ARM)).embedded_objects));
+        });
+        r.Step(60 * Second);
+        r.In(() =>
+        {
+            _output.WriteLine($"K12: a timer later \"{crowbar.name}\", embed {EmbedOf(crowbar)?.Name ?? "none"}; coat {Coated(crowbar)}");
+            Assert.Null(EmbedOf(crowbar));
+            Assert.Equal(name, crowbar.name);
+            Assert.False(Coated(crowbar));
+        });
+        r.AssertNoRuntimes();
+    }
 }
