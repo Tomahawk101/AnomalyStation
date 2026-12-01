@@ -63,10 +63,11 @@ public partial class datum_component_thermite : datum_component
         else
         {
             this.amount = amount;
+            // DEVIATION(DV837): the units a layer takes are live URC tunables (tg: 50 and 30).
             if (Dm.truthy(resistlist[parent.type]))
-                burn_require = 50;
+                burn_require = UrcTunables.ThermiteReinforcedUnits.Value;
             else
-                burn_require = 30;
+                burn_require = UrcTunables.ThermiteUnitsPerLayer.Value;
         }
 
         this.thermite_overlay = thermite_overlay;
@@ -185,7 +186,16 @@ public partial class datum_component_thermite : datum_component
             parent_turf.add_hiddenprint(user);
         if (Dm.num(amount) >= Dm.num(burn_require))
         {
-            parent_turf = await parent_turf.Melt() as turf;
+            // DEVIATION(DV837): each full burn_require of thermite melts one more layer, up to thermite.max_layers
+            float layers = min(floor(Dm.num(amount) / Dm.num(burn_require)), UrcTunables.ThermiteMaxLayers.Value);
+            for (int layer = 0; layer < layers; layer++)
+            {
+                var melted = await parent_turf.Melt() as turf;
+                bool scraped = melted != null && melted.type != parent_turf.type;
+                parent_turf = melted ?? parent_turf;
+                if (!scraped)
+                    break;
+            }
             parent_turf.burn_tile();
         }
         burn_timer = null;

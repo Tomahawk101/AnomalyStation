@@ -31,8 +31,11 @@ public static class UrcBurn
         burning.Clear();
         heat = 0;
         var reagents = Dm.each_cast<datum_reagent>(holder.reagent_list).ToArray();
+        // DEVIATION(DV838): firefighting foam dilutes a mix as more water than its units.
+        float foam = Dm.num(holder.get_reagent_amount(typeof(datum_reagent_firefighting_foam)));
         float strength = holder.total_volume > 0
-            ? reagents.OfType<datum_reagent_consumable_ethanol>().Sum(r => Math.Max(0, r.boozepwr) * Dm.num(r.volume)) / holder.total_volume
+            ? reagents.OfType<datum_reagent_consumable_ethanol>().Sum(r => Math.Max(0, r.boozepwr) * Dm.num(r.volume))
+                / (holder.total_volume + foam * (UrcTunables.FoamWaterEquivalent.Value - 1))
             : 0;
         foreach (var reagent in reagents)
         {

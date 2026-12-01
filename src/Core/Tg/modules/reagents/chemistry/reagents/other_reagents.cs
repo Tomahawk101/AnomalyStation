@@ -1874,11 +1874,9 @@ public partial class datum_reagent_carpet : datum_reagent
     // tg: code/modules/reagents/chemistry/reagents/other_reagents.dm:2022
     public override async DmTask<object> expose_turf(turf exposed_turf = null, object reac_volume = null)
     {
-        if (isopenturf(exposed_turf) && Dm.truthy(Dm.bitand(exposed_turf.turf_flags, IS_SOLID)) && !istype(exposed_turf, typeof(turf_open_floor_carpet)))
-        {
-            await exposed_turf.place_on_top(carpet_type, flags: CHANGETURF_INHERIT_AIR);
-            FloorPuddle.NoteSpent(this, Dm.num(reac_volume)); // DEVIATION(DV828): used up laying the carpet
-        }
+        // DEVIATION(DV836): liquid carpet uses 1 u per tile; the rest stays liquid. Of several colours, the one with the most units lays it.
+        if (holder == null || UrcCarpet.Leading(holder) == this)
+            FloorPuddle.NoteSpent(this, await UrcCarpet.Lay(exposed_turf, this, Dm.num(reac_volume)));
         return await base.expose_turf(exposed_turf, reac_volume);
     }
 }

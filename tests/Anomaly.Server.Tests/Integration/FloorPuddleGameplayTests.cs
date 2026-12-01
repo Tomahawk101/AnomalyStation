@@ -304,4 +304,58 @@ public class FloorPuddleGameplayTests
         }
         Assert.Equal(0, w.World.RuntimeErrorCount);
     }
+
+    // DV836 (PF5 G1): a splashed beaker of liquid carpet carpets its tile with 1 u; the rest stays liquid on the new carpet.
+    [Fact]
+    public void Splashed_liquid_carpet_lays_one_tile_from_one_unit_and_the_rest_stays_liquid()
+    {
+        var b = Bench.Start(8361);
+        using var w = b.World;
+        b.Beaker((typeof(datum_reagent_carpet), 20));
+        b.Splash();
+        using (w.World.Enter())
+        {
+            var tile = locate(11, 10, 1);
+            var puddle = FloorPuddle.On(tile);
+            _output.WriteLine($"PF5 G1: tile {tile.type.Name}; puddle {(puddle == null ? "none" : $"{Units<datum_reagent_carpet>(puddle)} u carpet")}");
+            Assert.IsAssignableFrom<turf_open_floor_carpet>(tile);
+            Assert.Equal(19, Units<datum_reagent_carpet>(puddle), 2);
+        }
+        Assert.Equal(0, w.World.RuntimeErrorCount);
+    }
+
+    // DV834 (PF5 G2): a lube puddle keeps its floor lubed past tg's 12 s, so the player running onto it at 30 s slips.
+    [Fact]
+    public void A_lube_puddle_still_slips_the_player_thirty_seconds_after_the_splash()
+    {
+        const double East = -Math.PI / 2; // Godot's yaw: 0 looks north, +90 degrees west
+        var b = Bench.Start(8341);
+        using var w = b.World;
+        b.Beaker((typeof(datum_reagent_lube), 10));
+        b.Splash();
+        w.Run(30 * Second);
+        using (w.World.Enter())
+        {
+            b.Me.set_combat_mode(Dm.FALSE);
+            Waiting.NoSleep(b.Me.drop_all_held_items());
+        }
+        b.Player.Yaw = East;
+        b.Player.Keys = MoveKeys.Forward;
+        bool Slipped()
+        {
+            using (w.World.Enter())
+                return b.Me.mind.memories[typeof(datum_memory_was_slipped)] != null;
+        }
+        for (int i = 0; i < 4 * Second && !Slipped(); i++)
+            w.Run(1);
+        b.Player.Keys = MoveKeys.None;
+        bool slipped = Slipped();
+        using (w.World.Enter())
+        {
+            _output.WriteLine($"PF5 G2: the player at {b.Me.x},{b.Me.y}; slipped {slipped}, knocked down {Dm.truthy(b.Me.IsKnockdown())}; lube left {Units<datum_reagent_lube>(FloorPuddle.On(locate(11, 10, 1)))}");
+            Assert.True(slipped);
+            Assert.True(Dm.truthy(b.Me.IsKnockdown()));
+        }
+        Assert.Equal(0, w.World.RuntimeErrorCount);
+    }
 }

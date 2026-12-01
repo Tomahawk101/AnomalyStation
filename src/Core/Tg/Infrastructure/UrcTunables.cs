@@ -66,6 +66,15 @@ public static class UrcTunables
     public static readonly Entry PuddleFlickMaxUnits = Add("puddle.flick_max_units", 5, 0, 20, "u", "most it throws; below the least, the least is used");
     public static readonly Entry PuddleFlickSelfShare = Add("puddle.flick_self_share", 0.25f, 0, 1, "fraction", "part of a flick that splashes back onto the one flicking");
     public static readonly Entry PuddleFlickTiles = Add("puddle.flick_tiles", 2, 1, 8, "tiles", "surrounding tiles the rest of a flick lands on, at random");
+    public static readonly Entry PuddleLubeMinUnits = Add("puddle.lube_min_units", 1, 0, 100, "u", "lube in a puddle from which it keeps its floor lubed");
+    public static readonly Entry DryingWaterPerUnit = Add("drying.water_per_unit", 6.7f, 0, 100, "u/u", "puddle water one unit of drying agent turns to vapor (tg: 10 s of dryness against water's 1.5 s a unit)");
+    public static readonly Entry CarpetUnitsPerTile = Add("carpet.units_per_tile", 1, 0.1f, 100, "u", "liquid carpet one tile uses");
+    public static readonly Entry CarpetRoundUpFrom = Add("carpet.round_up_from", 0.5f, 0, 100, "u", "a smaller share of liquid carpet on a bare tile vanishes without carpeting it");
+    public static readonly Entry ThermiteUnitsPerLayer = Add("thermite.units_per_layer", 30, 1, 1000, "u", "thermite that melts one layer (tg's burn_require)");
+    public static readonly Entry ThermiteReinforcedUnits = Add("thermite.reinforced_units", 50, 1, 1000, "u", "thermite that melts one layer of a turf on tg's resist list");
+    public static readonly Entry ThermiteMaxLayers = Add("thermite.max_layers", 3, 1, 10, "layers", "the most layers one thermite burn melts");
+    public static readonly Entry FoamWaterEquivalent = Add("foam.water_equivalent", 10, 1, 100, "u/u", "water one unit of firefighting foam counts as when a mix's strength to burn is worked out");
+    public static readonly Entry FoamSolutionMinShare = Add("foam.solution_min_share", 0.01f, 0, 1, "fraction", "foam, as a share of a puddle's water, from which that water no longer dries");
 
     /// <summary>The entry named <paramref name="name"/>, or null.</summary>
     public static Entry Find(string name) => Entries.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));

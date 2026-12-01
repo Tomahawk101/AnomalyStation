@@ -15,8 +15,8 @@ namespace Anomaly.Core.Tg;
 // DEVIATION(DV798): in tg a splash exposes the tile and then clears the reagents (reagent_containers.dm:146-176), and nothing
 // holds liquid on a floor. Here the liquids the puddle admits stay on a solid floor after that exposure, in one finite reagent
 // holder per tile (the puddle), so what was poured can be recovered. The exposure itself is tg's, once; the puddle never
-// applies a tile effect again. A reagent is cleared from the landing only for the units tg's own tile effect actually turned
-// into something else there (DV828).
+// applies a tile effect again, except liquid carpet, which carpets the tiles it spreads to (DV836). A reagent is cleared from
+// the landing only for the units tg's own tile effect actually turned into something else there (DV828).
 public partial class datum_reagents
 {
     /// <summary>
@@ -277,7 +277,8 @@ public static class FloorPuddle
     /// </summary>
     public static async DmTask<bool> KeepOnFloor(atom target, datum_reagents source, mob user = null, Dictionary<Type, float> absorbed = null, Dictionary<Type, float> spent = null)
     {
-        if (target is not turf_open_floor floor || isgroundlessturf(floor))
+        // TURF-IDENTITY: the exposure may have replaced the floor (liquid carpet, DV836); tg's target names the new turf.
+        if (turf.dm_identity(target) is not turf_open_floor floor || isgroundlessturf(floor))
             return false;
         foreach (var (type, amount) in absorbed ?? [])
             await source.remove_reagent(type, amount);
@@ -300,7 +301,11 @@ public static class FloorPuddle
         // DEVIATION(DV801): the pool reacts as the liquid arrives, and a reaction (an explosion) can end the puddle.
         if (QDELETED(puddle))
             return true;
-        await Spread(puddle, source, user);
+        var reached = await Spread(puddle, source, user);
+        // DEVIATION(DV836): liquid carpet carpets each tile it spread to, and the landing tile when no exposure did. Laid after the
+        // spread, which keeps the tiles it walks (laying a carpet replaces the turf).
+        foreach (var wet in (spent == null ? reached.Prepend(puddle) : reached).Distinct().ToArray())
+            await UrcCarpet.FromPuddle(wet);
         if (!QDELETED(puddle))
         {
             pool.maximum_volume = max(UrcTunables.PuddleCapacity.Value, pool.total_volume);
@@ -338,10 +343,11 @@ public static class FloorPuddle
     /// evenly over each ring's tiles with room; a tile that fills passes its share on. It goes only where air could pass (no
     /// wall, closed door or window between the tiles). On a solid floor it joins or starts that tile's puddle; onto space it
     /// is lost. It does not fall to the level below. When no reachable tile within <see cref="UrcTunables.PuddleSpreadTiles"/> has room, the
-    /// rest goes back into <paramref name="source"/>.
+    /// rest goes back into <paramref name="source"/>. Returns the puddles it reached.
     /// </summary>
-    private static async DmTask Spread(obj_effect_decal_cleanable_mixed_spill origin, datum_reagents source, mob user)
+    private static async DmTask<List<obj_effect_decal_cleanable_mixed_spill>> Spread(obj_effect_decal_cleanable_mixed_spill origin, datum_reagents source, mob user)
     {
+        var reached = new List<obj_effect_decal_cleanable_mixed_spill>();
         var pool = (datum_reagents)origin.reagents;
         float excess = pool.total_volume - UrcTunables.PuddleCapacity.Value, tiles = UrcTunables.PuddleSpreadTiles.Value;
         var seen = new HashSet<turf> { (turf)origin.loc };
@@ -378,19 +384,21 @@ public static class FloorPuddle
                     float moved = Dm.num(await pool.trans_to(into, room, transferred_by: user));
                     into.maximum_volume = max(UrcTunables.PuddleCapacity.Value, into.total_volume);
                     excess -= moved;
+                    reached.Add(puddle);
                     if (!QDELETED(puddle))
                         await puddle.update_puddle();
                     // A tile that took less than its share is full (or its puddle reacted away): the others share the rest.
                     if (moved < share - CHEMICAL_VOLUME_ROUNDING || QDELETED(puddle))
                         open.Remove(tile);
                     if (QDELETED(origin))
-                        return;
+                        return reached;
                 }
             }
             ring = next.Where(t => t is turf_open_floor f && !isgroundlessturf(f)).ToList();
         }
         if (excess > CHEMICAL_VOLUME_ROUNDING)
             await pool.trans_to(source, excess, transferred_by: user);
+        return reached;
     }
 
     /// <summary>
@@ -501,11 +509,23 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
             // DEVIATION(DV808): water does not dry into air that would condense it straight back (reactions.dm:124: 0.25 mol at 303.15 K or below).
             if (Dm.num(air.temperature) <= WATER_VAPOR_CONDENSATION_POINT && Dm.num(air.moles[typeof(datum_gas_water_vapor)]) + dried / FloorPuddle.UnitsPerMole >= MOLES_GAS_VISIBLE)
                 dried = 0;
+            // DEVIATION(DV838): firefighting foam keeps up to its units over foam.solution_min_share of water from drying; the floor stays wet.
+            float foam = Dm.num(pool.get_reagent_amount(typeof(datum_reagent_firefighting_foam)));
+            if (foam > 0)
+                dried = min(dried, max(0, water - foam / UrcTunables.FoamSolutionMinShare.Value));
             Waiting.Detach(evaporate(floor, dried, water));
         }
         // DEVIATION(DV812): a frozen puddle keeps its floor slippery as a water puddle keeps it wet (DV805): ice at or below 0 C, as tg's wet floor splits it (wet_floor.dm:129-138).
         if (Dm.num(pool.get_reagent_amount(typeof(datum_reagent_consumable_ice))) > CHEMICAL_VOLUME_ROUNDING)
             Waiting.Detach(floor.MakeSlippery(Dm.num(floor.GetTemperature()) <= T0C ? TURF_WET_ICE : TURF_WET_WATER, min_wet_time: UrcTunables.PuddleWetFloorSeconds.Value * SECONDS, wet_time_to_add: 0));
+        // DEVIATION(DV834): lube, superlube or a cooking oil keeps its floor slippery with its own kind (food_reagents.dm:217 for
+        // the oils) while the puddle holds puddle.lube_min_units of it, as water keeps it wet (DV805); slipping uses none of it.
+        foreach (var slick in Dm.each_cast<datum_reagent>(pool.reagent_list))
+        {
+            float? kind = slick switch { datum_reagent_lube lube => lube.lube_kind, datum_reagent_consumable_nutriment_fat => TURF_WET_LUBE, _ => null };
+            if (kind != null && Dm.num(slick.volume) >= UrcTunables.PuddleLubeMinUnits.Value)
+                Waiting.Detach(floor.MakeSlippery(kind, min_wet_time: UrcTunables.PuddleWetFloorSeconds.Value * SECONDS, wet_time_to_add: 0));
+        }
         float heat_capacity = Dm.num(pool.heat_capacity());
         if (heat_capacity <= 0 || abs(Dm.num(air.temperature) - pool.chem_temp) <= MINIMUM_TEMPERATURE_DELTA_TO_CONSIDER)
             return null;
@@ -553,6 +573,17 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
             await FloorPuddle.ToSolidDecals(pool, floor);
             // DEVIATION(DV811): a reaction product that boils off a floor leaves the puddle as its gas.
             FloorPuddle.Boil(pool, this, onFloor: true);
+            // DEVIATION(DV835): each unit of drying agent turns up to drying.water_per_unit of the puddle's water into vapor in the
+            // tile's air, as evaporate does, and is used up.
+            float rate = UrcTunables.DryingWaterPerUnit.Value;
+            float take = min(Dm.num(pool.get_reagent_amount(typeof(datum_reagent_water))), Dm.num(pool.get_reagent_amount(typeof(datum_reagent_drying_agent))) * rate);
+            if (take > 0 && floor is turf_open { air: datum_gas_mixture } open)
+            {
+                float temperature = pool.chem_temp;
+                await pool.remove_reagent(typeof(datum_reagent_water), take);
+                await pool.remove_reagent(typeof(datum_reagent_drying_agent), take / rate);
+                open.atmos_spawn_air(Dm.text("[]=[];TEMP=[]", GAS_WATER_VAPOR, take / FloorPuddle.UnitsPerMole, temperature));
+            }
         }
         update_timer = null;
         if (QDELETED(this))

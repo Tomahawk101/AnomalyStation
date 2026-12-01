@@ -46,6 +46,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - Spilled reagents vanish from a puddle only when their floor effect really happened, for that amount; blood dries slowly by size.
 - Spilled ants, flour, salt, dirt, glitter, confetti, uranium and waste land as their own piles holding exactly what was spilled.
 - Touching a puddle with a bare hand wets it; Alt-click flicks a few units of it about, onto you and whoever stands near.
+- Lube stays slippery, drying agent dries puddles, carpet uses 1u a tile, thermite melts deeper, foam water won't burn or dry.
 - MetaStation's janitor closet has a floor drain: crowbar the cart on its grate to empty the mop bucket without a mess.
 
 ### Changed
