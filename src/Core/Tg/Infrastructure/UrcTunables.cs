@@ -48,6 +48,11 @@ public static class UrcTunables
     public static readonly Entry PuddleDrinkSeconds = Add("puddle.drink_seconds", 2, 0, 10, "s", "how long a drinker kneels for a gulp from a puddle");
     public static readonly Entry PuddleWetFloorSeconds = Add("puddle.wet_floor_seconds", 3, 1, 30, "s", "the wet time a water or frozen puddle keeps on its floor");
     public static readonly Entry PuddleBigIconUnits = Add("puddle.big_icon_units", 25, 1, 100, "u", "the units from which a puddle shows its big sprite");
+    public static readonly Entry MiasmaUnitsPerMole = Add("miasma.units_per_mole", 20, 1, 1000, "u/mol", "rotting matter used per mole of miasma");
+    public static readonly Entry MiasmaShare = Add("miasma.share", 0.5f, 0.05f, 1, "fraction", "part of what rots in food and gibs that becomes miasma; the rest is slurry");
+    public static readonly Entry MiasmaBodyShare = Add("miasma.body_share", 0.69f, 0.05f, 1, "fraction", "part of what rots in a body that becomes miasma; the rest is slurry");
+    public static readonly Entry MiasmaBurpMinSeconds = Add("miasma.burp_min_seconds", 20, 1, 600, "s", "shortest wait between a rotting source's burps");
+    public static readonly Entry MiasmaBurpMaxSeconds = Add("miasma.burp_max_seconds", 40, 1, 600, "s", "longest wait between burps; below the shortest, the shortest is used");
 
     /// <summary>The entry named <paramref name="name"/>, or null.</summary>
     public static Entry Find(string name) => Entries.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));

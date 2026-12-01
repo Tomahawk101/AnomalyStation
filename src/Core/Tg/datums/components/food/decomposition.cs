@@ -165,6 +165,7 @@ public partial class datum_component_decomposition : datum_component
             }
             if (Dm.truthy(result._listen_lookup?[COMSIG_OBJ_DECOMPOSITION_RESULT]))
                 result._SendSignal(COMSIG_OBJ_DECOMPOSITION_RESULT, Dm.list(result, decomp));
+            await UrcRot.StartFood(result); // DEVIATION(DV818): moldy food gives up its contents as miasma and slurry.
         }
         decomp.visible_message(span_warning(I18n.T("[] gets overtaken by mold[]! Gross!", decomp, Dm.truthy(produce_ants) ? I18n.T(" and ants") : "")));
         qdel(decomp);

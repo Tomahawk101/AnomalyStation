@@ -40,6 +40,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - A gibbed body now leaves the chemicals in its blood on the floor as a puddle.
 - Foam now leaves the liquid it carried as thin puddles when it fades, less what it soaked into people.
 - Admins can tune the liquid and gas numbers of the private build during a round with the urc dev command.
+- Rotting bodies, gibs and moldy food now give off miasma and leave organic slurry, until what they hold is spent.
 - MetaStation's janitor closet has a floor drain: crowbar the cart on its grate to empty the mop bucket without a mess.
 
 ### Changed

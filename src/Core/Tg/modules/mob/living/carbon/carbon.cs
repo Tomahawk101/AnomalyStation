@@ -1124,6 +1124,7 @@ public partial class mob_living_carbon : mob_living
         if (!Dm.truthy(Dm.bitand(mob_biotypes, Dm.bitor(MOB_ORGANIC, MOB_UNDEAD))))
             return;
         await AddComponent(typeof(datum_component_rot), 6 * MINUTES, 10 * MINUTES, 1); // gaps VI1
+        await UrcRot.StartBody(this); // DEVIATION(DV818): a rotting body gives up its blood as miasma and slurry.
     }
 
     // tg: code/modules/mob/living/carbon/carbon.dm:1184

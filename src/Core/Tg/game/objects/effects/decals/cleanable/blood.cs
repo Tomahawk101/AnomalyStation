@@ -983,6 +983,7 @@ public partial class obj_effect_decal_cleanable_blood_gibs : obj_effect_decal_cl
         if (!Dm.truthy(dot))
             return dot;
         await AddComponent(typeof(datum_component_rot), 0, 5 * MINUTES, 0.7f); // gaps VI1
+        await UrcRot.StartGib(this); // DEVIATION(DV818): a dried gib gives up its share of the body's blood.
         update_appearance(UPDATE_OVERLAYS);
         return dot;
     }
