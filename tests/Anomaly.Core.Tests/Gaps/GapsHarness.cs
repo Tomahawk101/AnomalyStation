@@ -120,4 +120,23 @@ internal static class GapsHarness
         r.Step(Second);
         return thing;
     }
+
+    /// <summary>
+    /// Steps <paramref name="r"/> one tick at a time until the flour-paste reaction in the puddle on (x, y) has stopped, its flour or
+    /// its water used up (DV842: an ordinary reaction, over ticks, while the water also dries), at most 10 s. Returns the ticks taken;
+    /// asserts it stopped.
+    /// </summary>
+    public static int UntilPasteMade(AudioRoom r, int x, int y)
+    {
+        bool done() => FloorPuddle.On(locate(x, y, 1)) is { reagents: datum_reagents held }
+            && (Dm.num(held.get_reagent_amount(typeof(datum_reagent_consumable_flour))) == 0 || Dm.num(held.get_reagent_amount(typeof(datum_reagent_water))) == 0);
+        int ticks = 0;
+        while (!r.In(done) && ticks < 10 * Second)
+        {
+            r.Step(1);
+            ticks++;
+        }
+        Assert.True(r.In(done), $"the flour-paste reaction in the puddle on ({x}, {y}) stopped within 10 s");
+        return ticks;
+    }
 }

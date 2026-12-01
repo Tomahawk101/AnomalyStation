@@ -280,15 +280,23 @@ public class PuddleSpentRuleTests
     public void S13_flour_spilled_on_a_window_lands_whole_on_the_floor_below()
     {
         var r = Room(8293);
+        float vapor = r.In(() => Gas(typeof(datum_gas_water_vapor)));
         r.In(() =>
         {
             var window = Dm.@new<obj_structure_window_fulltile>(Floor(X + 1));
             var beaker = Beaker(Floor(), (typeof(datum_reagent_consumable_flour), 10), (typeof(datum_reagent_water), 10));
             Waiting.NoSleep(beaker.splash_reagents(window, null, was_thrown: TRUE));
-            float flour = Puddled(typeof(datum_reagent_consumable_flour)), water = Puddled(typeof(datum_reagent_water));
-            _output.WriteLine($"S13: puddle {water} u water, {flour} u flour; flour decals {Dm.each<obj_effect_decal_cleanable_food_flour>().Count()}");
-            Assert.Equal(10, water, 4);
-            Assert.Equal(10, flour, 4);
+        });
+        // DV842: the flour and water react into flour paste over ticks while some of the water dries, so a little flour is left
+        int ticks = UntilPasteMade(r, X, Y);
+        r.In(() =>
+        {
+            float flour = Puddled(typeof(datum_reagent_consumable_flour)), water = Puddled(typeof(datum_reagent_water)), paste = Puddled(typeof(datum_reagent_flour_paste));
+            float dried = FloorPuddle.UnitsPerMole * (Gas(typeof(datum_gas_water_vapor)) - vapor);
+            _output.WriteLine($"S13: after {ticks} ticks puddle {water} u water, {flour} u flour, {paste} u flour paste; {dried} u water dried; flour decals {Dm.each<obj_effect_decal_cleanable_food_flour>().Count()}");
+            Assert.Equal(10, flour + paste / 2, 0.01f);
+            Assert.Equal(10, water + dried + paste / 2, 0.01f);
+            Assert.InRange(paste, 15, 20);
             Assert.Empty(Dm.each<obj_effect_decal_cleanable_food_flour>());
         });
         r.AssertNoRuntimes();

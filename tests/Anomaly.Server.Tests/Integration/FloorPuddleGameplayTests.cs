@@ -26,6 +26,28 @@ public class FloorPuddleGameplayTests
     private static datum_reagents Holder(atom a) => (datum_reagents)a.reagents;
     private static float Units<T>(atom a) where T : datum_reagent => Dm.num(Holder(a).get_reagent_amount(typeof(T)));
 
+    /// <summary>
+    /// Runs <paramref name="w"/> one tick at a time until the flour-paste reaction in the puddle on <paramref name="floor"/> has
+    /// stopped, its flour or its water used up (DV842: an ordinary reaction, over ticks, while the water also dries), at most 10 s.
+    /// Returns the ticks taken; asserts it stopped.
+    /// </summary>
+    private static int UntilPasteMade(RealHeadlessWorld w, Func<turf> floor)
+    {
+        bool done()
+        {
+            using (w.World.Enter())
+                return FloorPuddle.On(floor()) is { } p && (Units<datum_reagent_consumable_flour>(p) == 0 || Units<datum_reagent_water>(p) == 0);
+        }
+        int ticks = 0;
+        while (!done() && ticks < 10 * Second)
+        {
+            w.Run(1);
+            ticks++;
+        }
+        Assert.True(done(), "the flour-paste reaction in the puddle stopped within 10 s");
+        return ticks;
+    }
+
     /// <summary>The pen in the test room: the player's tile (10,10) and the floor at (11,10) and (12,10), closed round with windows.</summary>
     internal static class Pen
     {
@@ -263,14 +285,18 @@ public class FloorPuddleGameplayTests
             window = Dm.locate<obj_structure_window_fulltile>(locate(13, 10, 1));
         Assert.True(b.Player.Session.Throw(new ClickTarget(TargetKind.Entity, window.dm_id, 0, 0, 0, 16, 16), null));
         w.Run(2 * Second);
+        // DV842: the flour and water react into flour paste over ticks while some of the water dries, so a little flour is left
+        int ticks = UntilPasteMade(w, () => get_turf(beaker));
         using (w.World.Enter())
         {
             var landed = get_turf(beaker);
             var puddle = FloorPuddle.On(landed);
-            _output.WriteLine($"G2: beaker at {landed.x},{landed.y}; puddle {(puddle == null ? "none" : $"{Units<datum_reagent_water>(puddle)} u water, {Units<datum_reagent_consumable_flour>(puddle)} u flour")}; flour patches {Dm.each<obj_effect_decal_cleanable_food_flour>().Count()}");
+            _output.WriteLine($"G2: after {ticks} more ticks beaker at {landed.x},{landed.y}; puddle {(puddle == null ? "none" : $"{Units<datum_reagent_water>(puddle)} u water, {Units<datum_reagent_consumable_flour>(puddle)} u flour, {Units<datum_reagent_flour_paste>(puddle)} u flour paste")}; flour patches {Dm.each<obj_effect_decal_cleanable_food_flour>().Count()}");
             Assert.Equal(0, Holder(beaker).total_volume);
-            Assert.Equal(10, Units<datum_reagent_consumable_flour>(puddle), 4);
-            Assert.InRange(Units<datum_reagent_water>(puddle), 8, 10); // it has begun to dry (DV805)
+            float paste = Units<datum_reagent_flour_paste>(puddle);
+            Assert.Equal(10, Units<datum_reagent_consumable_flour>(puddle) + paste / 2, 0.01f);
+            Assert.InRange(Units<datum_reagent_water>(puddle) + paste / 2, 8, 10); // the rest has dried (DV805)
+            Assert.InRange(paste, 15, 20);
             Assert.Empty(Dm.each<obj_effect_decal_cleanable_food_flour>());
         }
         Assert.Equal(0, w.World.RuntimeErrorCount);
@@ -409,6 +435,54 @@ public class FloorPuddleGameplayTests
             Assert.Equal(20, brine, 1);
             Assert.Equal(0, Units<datum_reagent_consumable_salt>(puddle), 2);
             Assert.Empty(Dm.each<obj_effect_decal_cleanable_food_salt>(b.Floor.contents));
+        }
+        Assert.Equal(0, w.World.RuntimeErrorCount);
+    }
+
+    // DV842 (PF7 G1): flour, then water, splashed on one tile make flour paste in the puddle (tg's dough forms at once in a beaker
+    // of both, so they are splashed one after the other). Scooped up and splashed on a crowbar, the paste makes it sticky as tape.
+    [Fact]
+    public void PF7_G1_flour_and_water_make_paste_in_a_puddle_that_makes_a_crowbar_sticky()
+    {
+        var b = Bench.Start(8421);
+        using var w = b.World;
+        b.Beaker((typeof(datum_reagent_consumable_flour), 15));
+        b.Splash();
+        b.Beaker((typeof(datum_reagent_water), 20));
+        b.Splash();
+        int ticks = UntilPasteMade(w, () => b.Floor);
+        obj_effect_decal_cleanable_mixed_spill puddle = b.Puddle();
+        obj_item_crowbar crowbar = null;
+        string name = null;
+        using (w.World.Enter())
+        {
+            float paste = Units<datum_reagent_flour_paste>(puddle), water = Units<datum_reagent_water>(puddle);
+            _output.WriteLine($"PF7 G1: after {ticks} ticks puddle {paste} u flour paste, {water} u water, {Units<datum_reagent_consumable_flour>(puddle)} u flour");
+            Assert.Equal(30, paste, 1);
+            Assert.InRange(water, 1, 5); // 5 u left over, partly dried while the paste formed (DV805)
+            Assert.Equal(0, Units<datum_reagent_consumable_flour>(puddle), 4);
+            b.Me.set_combat_mode(Dm.FALSE);
+        }
+        var scoop = b.Beaker();
+        Assert.True(b.Player.Session.Click(new ClickTarget(TargetKind.Entity, puddle.dm_id, 0, 0, 0, 16, 16), ClickButton.Left, ClickModifiers.None));
+        w.Run(Second);
+        using (w.World.Enter())
+        {
+            _output.WriteLine($"PF7 G1: scooped {Units<datum_reagent_flour_paste>(scoop)} u flour paste; puddle gone {QDELETED(puddle)}");
+            Assert.Equal(30, Units<datum_reagent_flour_paste>(scoop), 1);
+            // dropped beside the player: the scooped tile is still wet from the water (tg's wet floor), and a step onto it would
+            // slip the player and drop the beaker
+            crowbar = Dm.@new<obj_item_crowbar>(locate(11, 10, 1));
+            name = crowbar.name;
+            b.Me.set_combat_mode(Dm.TRUE);
+        }
+        b.Splash(new ClickTarget(TargetKind.Entity, crowbar.dm_id, 0, 0, 0, 16, 16));
+        using (w.World.Enter())
+        {
+            _output.WriteLine($"PF7 G1: player at {b.Me.x},{b.Me.y}; crowbar \"{crowbar.name}\", embed {(crowbar.get_embed() as datum)?.type.Name ?? "none"}; beaker {Holder(scoop).total_volume} u");
+            Assert.Equal($"sticky {name}", crowbar.name);
+            Assert.Equal(typeof(datum_embedding_sticky_tape), (crowbar.get_embed() as datum)?.type);
+            Assert.Equal(0, Holder(scoop).total_volume);
         }
         Assert.Equal(0, w.World.RuntimeErrorCount);
     }

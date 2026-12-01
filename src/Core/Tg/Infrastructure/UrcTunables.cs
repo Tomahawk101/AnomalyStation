@@ -78,6 +78,8 @@ public static class UrcTunables
     public static readonly Entry PileStage2Units = Add("pile.stage2_units", 10, 0.1f, 1000, "u", "units from which a powder pile shows its patch sprite");
     public static readonly Entry PileStage3Units = Add("pile.stage3_units", 30, 0.1f, 1000, "u", "units from which it shows its larger heap");
     public static readonly Entry PileFullUnits = Add("pile.full_units", 100, 1, 10000, "u", "units from which a pile covers its tile: tools no longer reach past it");
+    public static readonly Entry PasteStickySeconds = Add("paste.sticky_seconds", 60, 1, 3600, "s", "how long a flour-paste coat keeps an item sticky (tape lasts until removed)");
+    public static readonly Entry PasteUnitsPerItem = Add("paste.units_per_item", 5, 0, 50, "u", "flour paste one item's coat needs and uses");
 
     /// <summary>The entry named <paramref name="name"/>, or null.</summary>
     public static Entry Find(string name) => Entries.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));

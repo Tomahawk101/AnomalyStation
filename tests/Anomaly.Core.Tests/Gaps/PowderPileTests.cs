@@ -114,7 +114,8 @@ public class PowderPileTests
     }
 
     private static readonly Type Sugar = typeof(datum_reagent_consumable_sugar), Water = typeof(datum_reagent_water), Iron = typeof(datum_reagent_iron),
-        Salt = typeof(datum_reagent_consumable_salt), Brine = typeof(datum_reagent_water_salt), Flour = typeof(datum_reagent_consumable_flour);
+        Salt = typeof(datum_reagent_consumable_salt), Brine = typeof(datum_reagent_water_salt), Flour = typeof(datum_reagent_consumable_flour),
+        Paste = typeof(datum_reagent_flour_paste);
 
     // DV839: where a landing goes
 
@@ -229,15 +230,16 @@ public class PowderPileTests
 
             Splash((Water, 20));
         });
-        r.Step(2);
+        int ticks = UntilPasteMade(r, X, Y); // DV842: the flour and water react into flour paste over ticks
         r.In(() =>
         {
             var puddle = PuddleOn();
             int food = Dm.each<obj_item_food>(Tile().contents).Count();
             float water = Amount(puddle, Water) + FloorPuddle.UnitsPerMole * Vapor();
-            _output.WriteLine($"W8: puddle {Amount(puddle, Flour):0.00} flour, {Amount(puddle, Water):0.00} water (+ vapor: {water:0.00}); food items {food}; flour patch {DecalOn<obj_effect_decal_cleanable_food_flour>() != null}; Total {Total()} of 35 poured");
-            Assert.Equal(15, Amount(puddle, Flour), 0.001f);
-            Assert.Equal(20, water, 0.01f);
+            _output.WriteLine($"W8: after {ticks} ticks puddle {Amount(puddle, Flour):0.00} flour, {Amount(puddle, Paste):0.00} flour paste, {Amount(puddle, Water):0.00} water (+ vapor: {water:0.00}); food items {food}; flour patch {DecalOn<obj_effect_decal_cleanable_food_flour>() != null}; Total {Total()} of 35 poured");
+            Assert.Equal(0, Amount(puddle, Flour), 0.001f);
+            Assert.Equal(30, Amount(puddle, Paste), 0.001f);
+            Assert.Equal(5, water, 0.01f);
             Assert.Equal(0, food);
             Assert.Null(DecalOn<obj_effect_decal_cleanable_food_flour>());
             Assert.Equal(35, Total(), 0.01f);

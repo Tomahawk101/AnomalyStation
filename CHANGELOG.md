@@ -50,6 +50,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - MetaStation's janitor closet has a floor drain: crowbar the cart on its grate to empty the mop bucket without a mess.
 - Tools work through floor puddles: crowbars, wirecutters, wrenches, tiles and cable act on what lies under the puddle.
 - Spilled powders and metals land as piles; mostly-liquid splashes dissolve into puddles, salt makes saltwater, and drying brine leaves salt.
+- Flour and water in a puddle make flour paste; smeared on an item it makes it sticky like tape for a minute.
 
 ### Changed
 
