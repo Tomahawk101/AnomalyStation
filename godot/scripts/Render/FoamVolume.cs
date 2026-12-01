@@ -52,7 +52,7 @@ public partial class FoamVolume : MeshInstance3D
     /// <summary>Makes the volume of one tile under <paramref name="parent"/> (the entity's node, at the tile's floor centre).</summary>
     public static FoamVolume Create(Node3D parent, bool block)
     {
-        float height = block ? TileSpace.LevelHeight : MoundHeight;
+        float height = block ? WorldScale.WallHeight : MoundHeight;
         var volume = new FoamVolume
         {
             Name = "Foam",

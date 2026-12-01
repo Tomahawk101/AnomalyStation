@@ -211,7 +211,7 @@ public partial class GasLayer : Node3D
         if (_buffer.Length < _cells.Count * 16)
             _buffer = new float[Math.Max(_cells.Count * 16, _buffer.Length * 2)];
         int i = 0;
-        float tile = TileSpace.TileSize, height = TileSpace.LevelHeight;
+        float tile = TileSpace.TileSize, height = WorldScale.WallHeight;
         foreach (Cell cell in _cells.Values)
         {
             if (!LevelShown(cell.Z) || (Sight != null && !Sight.CellVisible(cell.X, cell.Y, cell.Z)))

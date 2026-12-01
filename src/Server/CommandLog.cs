@@ -24,6 +24,7 @@ namespace Anomaly.Server;
 /// smoke 0
 /// speedscale 1
 /// wallheight 3 (when not 2)
+/// levelspacing 3 (DV820: with a storey option)
 /// spreadscale 0.5 (when not 1, tg's: a log without it was written before the setting)
 /// boilrule REAGENT_PATH GAS_ID MOL_PER_UNIT KELVIN|ANY [FLOOR] (one a rule, when the config set them)
 /// boilvessel PATH (one a cup type, when the config set them)
@@ -78,6 +79,9 @@ public sealed class CommandLog
 
     /// <inheritdoc cref="ServerConfig.WallHeight"/>
     public float WallHeight { get; init; } = Anomaly.Core.Tg.LevelHeight.DefaultMetres;
+
+    /// <inheritdoc cref="ServerConfig.LevelSpacing"/>
+    public float? LevelSpacing { get; init; }
 
     /// <inheritdoc cref="ServerConfig.SpreadScale"/>
     public float SpreadScale { get; init; } = Anomaly.Core.Tg.ShotSpread.TgScale;
@@ -155,6 +159,7 @@ public sealed class CommandLog
         RoomSpace = config.RoomSpace,
         MoveSpeedScale = config.MoveSpeedScale,
         WallHeight = config.WallHeight,
+        LevelSpacing = config.LevelSpacing,
         SpreadScale = config.SpreadScale,
         MoveFeel = config.MoveFeel,
         RunDelay = config.RunDelay,
@@ -176,6 +181,9 @@ public sealed class CommandLog
         RoomSpace = RoomSpace,
         MoveSpeedScale = MoveSpeedScale,
         WallHeight = WallHeight,
+        LevelSpacing = LevelSpacing,
+        Storey = LevelSpacing is float spacing
+            ? Anomaly.Protocol.Storeys.NameOf((int)MathF.Round(WallHeight * 1000f), (int)MathF.Round(spacing * 1000f)) : Anomaly.Protocol.Storeys.Off,
         SpreadScale = SpreadScale,
         MoveFeel = MoveFeel,
         RunDelay = RunDelay,
@@ -211,6 +219,8 @@ public sealed class CommandLog
         _writer.WriteLine(Inv($"movedelay {RunDelay:R} {WalkDelay:R}"));
         if (WallHeight != Anomaly.Core.Tg.LevelHeight.DefaultMetres)
             _writer.WriteLine(Inv($"wallheight {WallHeight:R}"));
+        if (LevelSpacing is float levelSpacing)
+            _writer.WriteLine(Inv($"levelspacing {levelSpacing:R}"));
         if (SpreadScale != Anomaly.Core.Tg.ShotSpread.TgScale)
             _writer.WriteLine(Inv($"spreadscale {SpreadScale:R}"));
         if (MoveFeel != default)
@@ -261,7 +271,7 @@ public sealed class CommandLog
         var copy = new CommandLog
         {
             Seed = Seed, Empty = Empty, RoomWidth = RoomWidth, RoomHeight = RoomHeight, SmokeActors = SmokeActors,
-            RoomLayout = RoomLayout, RoomSpace = RoomSpace, MoveSpeedScale = MoveSpeedScale, WallHeight = WallHeight, SpreadScale = SpreadScale, MoveFeel = MoveFeel, RunDelay = RunDelay, WalkDelay = WalkDelay,
+            RoomLayout = RoomLayout, RoomSpace = RoomSpace, MoveSpeedScale = MoveSpeedScale, WallHeight = WallHeight, LevelSpacing = LevelSpacing, SpreadScale = SpreadScale, MoveFeel = MoveFeel, RunDelay = RunDelay, WalkDelay = WalkDelay,
             Protocol = Protocol, Map = Map, RoundId = RoundId, RealtimeStart = RealtimeStart, BoilRules = BoilRules, BoilVessels = BoilVessels,
         };
         copy._commands.AddRange(_commands);
@@ -288,6 +298,7 @@ public sealed class CommandLog
         int protocol = ProtocolVersion.Current, format = 0;
         var layout = Anomaly.Core.Tg.TestRoomLayout.Rooms;
         float speedScale = 1f, wallHeight = Anomaly.Core.Tg.LevelHeight.DefaultMetres, spreadScale = Anomaly.Core.Tg.ShotSpread.TgScale;
+        float? levelSpacing = null;
         Anomaly.Core.Motion.MoveFeel feel = default;
         string map = null;
         double realtime = 0d;
@@ -329,6 +340,10 @@ public sealed class CommandLog
                     case "wallheight":
                         wallHeight = float.Parse(f[1], NumberStyles.Float, CultureInfo.InvariantCulture);
                         if (!Anomaly.Core.Tg.LevelHeight.IsValid(wallHeight)) throw new FormatException("a wall height outside 2 to 4 m");
+                        break;
+                    case "levelspacing":
+                        levelSpacing = float.Parse(f[1], NumberStyles.Float, CultureInfo.InvariantCulture);
+                        if (!Anomaly.Core.Tg.LevelHeight.IsValid(levelSpacing.Value)) throw new FormatException("a level spacing outside 2 to 4 m");
                         break;
                     case "spreadscale":
                         spreadScale = float.Parse(f[1], NumberStyles.Float, CultureInfo.InvariantCulture);
@@ -378,7 +393,7 @@ public sealed class CommandLog
         var log = new CommandLog
         {
             Seed = seed, Empty = empty, RoomWidth = width, RoomHeight = height, SmokeActors = smoke, RoomLayout = layout, RoomSpace = space,
-            MoveSpeedScale = speedScale, WallHeight = wallHeight, SpreadScale = spreadScale, MoveFeel = feel, RunDelay = runDelay, WalkDelay = walkDelay, Protocol = protocol, EndTick = end, FinalHash = hash,
+            MoveSpeedScale = speedScale, WallHeight = wallHeight, LevelSpacing = levelSpacing, SpreadScale = spreadScale, MoveFeel = feel, RunDelay = runDelay, WalkDelay = walkDelay, Protocol = protocol, EndTick = end, FinalHash = hash,
             Map = map, SoundsDigest = sounds, RoundId = round, RealtimeStart = realtime,
             BoilRules = rules.Count > 0 ? rules : null, BoilVessels = vessels.Count > 0 ? vessels : null,
         };

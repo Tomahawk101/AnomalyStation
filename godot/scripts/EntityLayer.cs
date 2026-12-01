@@ -2137,7 +2137,7 @@ public partial class EntityLayer : Node3D
             {
                 Vector3 centre = e.Node.Position;
                 double halfTile = TileSpace.TileSize / 2.0;
-                into.Add(PickShape.BoxOf(e.Entity.Id, surface, tx, ty, z, centre.X - halfTile, -centre.Z - halfTile, centre.Y - floor, centre.X + halfTile, -centre.Z + halfTile, centre.Y - floor + TileSpace.LevelHeight, WorldScale.WallHeight));
+                into.Add(PickShape.BoxOf(e.Entity.Id, surface, tx, ty, z, centre.X - halfTile, -centre.Z - halfTile, centre.Y - floor, centre.X + halfTile, -centre.Z + halfTile, centre.Y - floor + WorldScale.WallHeight, WorldScale.WallHeight));
                 continue;
             }
             if (e.Billboard != null && e.Billboard.Visible && e.Billboard.Raster != null)

@@ -226,6 +226,8 @@ public static class ProtocolVersion
     /// (<c>MotionParams.TurnSeq</c>, <c>TurnYaw</c>), a number and a compass yaw after the pulled world id; the radial's Turn around (a
     /// ContextPick) on a standing body.
     /// Version 102 (DV832): a click may end with what lies behind the floor puddle it hit (the Over target fields), so a tool the puddle does not use acts there.
+    /// Version 102, also (DV820; Codec.V102.cs): MapGrid ends with the level spacing after the wall height (<see cref="MapGrid.LevelSpacingMillimetres"/>),
+    /// one level's floor to the next, which a storey option sets above the room's height.
     public const ushort Current = 102;
 
     /// <summary>The length of <see cref="Magic"/>.</summary>

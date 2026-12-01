@@ -35,7 +35,8 @@ public sealed partial class ReplicaWorld
         (int dx, int dy) = dir switch { MotionDir.North => (0, 1), MotionDir.South => (0, -1), MotionDir.East => (1, 0), MotionDir.West => (-1, 0), _ => (0, 0) };
         if (dx == 0 && dy == 0)
             return 0;
-        if (StairsAt(x, y, z, dir) && !StairsAt(x + dx, y + dy, z, dir))
+        // DEVIATION(DV822): the climb is off a slope facing the move whose flight does not go on ahead (a slope of its dir or any landing, DV823)
+        if (StairsAt(x, y, z, dir) && !LandingAt(x, y, z) && !StairsAt(x + dx, y + dy, z, dir) && !LandingAt(x + dx, y + dy, z))
             return IsLinkedBelow(z + 1) && IsOpenSpace(x, y, z + 1) && !IsOpenSpace(x + dx, y + dy, z + 1) && TurfTypeAt(x + dx, y + dy, z + 1) != null ? 1 : 0;
         int levels = 0;
         for (int at = z; IsOpenSpace(x + dx, y + dy, at) && IsLinkedBelow(at) && !HoldsAbove(x + dx, y + dy, at) && TakesFall(x + dx, y + dy, at - 1); at--)
@@ -64,6 +65,14 @@ public sealed partial class ReplicaWorld
         foreach (ReplicaEntity e in Entities)
             if (e.State.X == x && e.State.Y == y && e.State.Z == z && e.State.Dir == dir
                 && (e.TypePath == "/obj/structure/stairs" || e.TypePath?.StartsWith("/obj/structure/stairs/", StringComparison.Ordinal) == true))
+                return true;
+        return false;
+    }
+
+    private bool LandingAt(int x, int y, int z)
+    {
+        foreach (ReplicaEntity e in Entities)
+            if (e.State.X == x && e.State.Y == y && e.State.Z == z && IsOrUnder(e.TypePath, "/obj/structure/stairs/landing"))
                 return true;
         return false;
     }

@@ -141,6 +141,9 @@ public sealed class ChunkPlan
 
     public List<Placed> Placed { get; } = new();
 
+    /// <summary>DV821: the deck's bands on the chunk's covered cells (none unless a storey option leaves a deck, <see cref="DeckBands"/>).</summary>
+    public List<DeckBand> Decks { get; } = new();
+
     /// <summary>The lowest BYOND x of the chunk.</summary>
     public int MinX => 1 + ChunkX * ChunkPlanner.ChunkSize;
 
@@ -444,6 +447,9 @@ public static class ChunkPlanner
             index.DoorFaces[face.Key] = face.Value;
 
         var ceilings = map.Ceilings.ToDictionary(c => (c.X, c.Y, c.Z));
+        // DEVIATION(DV821): a storey option's deck, drawn as bands on the covered cells' exposed edges
+        bool deck = DeckBands.HasDeck(map.WallHeightMillimetres, map.LevelSpacingMillimetres);
+        bool Covered(int x, int y, int z) => InMap(x, y, z) && z < map.Levels && map.LinkedBelowLevels.Contains(z + 1) && cells[(x - 1) + (y - 1) * map.Width + z * map.Width * map.Height] is var above && above < kinds.Length && DeckBands.Covers(kinds[above], map.TurfTypes[above]);
         int cellIndex = 0;
         for (int z = 1; z <= map.Levels; z++)
         {
@@ -458,6 +464,9 @@ public static class ChunkPlanner
                     else if (options.Ceilings && type < kinds.Length && kinds[type] != TurfKind.Closed && z < map.Levels && map.LinkedBelowLevels.Contains(z + 1)
                         && cells[cellIndex + map.Width * map.Height] < map.TurfTypes.Count && TurfStyle.PlatingUnder(map.TurfTypes[cells[cellIndex + map.Width * map.Height]]))
                         plan.Chunk(ChunkIndex(x), ChunkIndex(y), z).Tiles.Add(UnderLevelAbove(x, y, z, type) with { Hatch = hatchAbove });
+                    if (deck && Covered(x, y, z))
+                        DeckBands.Add(plan.Chunk(ChunkIndex(x), ChunkIndex(y), z).Decks, x, y, z, type, Covered,
+                            DeckBands.LookOf(type < kinds.Length && kinds[type] == TurfKind.Closed, index.Windows.Contains((x, y, z)) && index.Windows.Contains((x, y, z + 1)) && cells[cellIndex + map.Width * map.Height] < kinds.Length && kinds[cells[cellIndex + map.Width * map.Height]] == TurfKind.Open));
                     if (type >= kinds.Length || kinds[type] == TurfKind.Void)
                         continue;
                     ChunkPlan chunk = plan.Chunk(ChunkIndex(x), ChunkIndex(y), z);

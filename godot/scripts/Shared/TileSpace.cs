@@ -17,8 +17,8 @@ public static class TileSpace
     /// <summary>Metres per tile (D33).</summary>
     public const float TileSize = 2f;
 
-    /// <summary>Metres from one level's floor to the next: the wall height (D119: 2 m by default, the one setting <see cref="WorldScale.WallHeight"/>).</summary>
-    public static float LevelHeight => WorldScale.WallHeight;
+    /// <summary>Metres from one level's floor to the next: the level spacing (DV820, <see cref="WorldScale.LevelSpacing"/>; D119: the wall height, 2 m by default, unless a storey option sets more).</summary>
+    public static float LevelHeight => WorldScale.LevelSpacing;
 
     /// <summary>The camera's height above the floor in first person standing (D157: 1.3 m, the one setting <see cref="WorldScale.EyeHeight"/>; 0.4 m lying).</summary>
     public static float EyeHeight => WorldScale.EyeHeight;

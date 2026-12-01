@@ -144,6 +144,10 @@ public sealed partial class ServerHost : IClientHost, IDisposable
         string net = transport != null ? "" : (_replay ? " replay" : " no-network");
         _out.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"Anomaly.Server: seed={config.Seed} ticks={ticks} fps={World.Fps} mode={(config.Realtime ? "realtime" : "fast-forward")} world={world} smoke={config.SmokeActors} speed-scale={config.MoveSpeedScale:0.###} dev-commands={(config.DevCommandsEnabled ? "on" : "off")}{(config.ClientConsole ? " client-console=on" : "")}{net}"));
+        // DEVIATION(DV820): the heights the world is built with, the storey option's in place of wall_height (with off, the wall height twice)
+        _out.WriteLine(Anomaly.Protocol.Storeys.Line(config.Storey, config.WallHeight, config.LevelSpacing ?? config.WallHeight));
+        if (config.LevelSpacing != null)
+            _out.WriteLine($"storey {config.Storey}: the wall_height setting is not used");
         OpenAdmin(); // M10 slice I: the database and tg's admin files, before the boot reads them
         World = CreateWorld();
         Metrics = new ServerMetrics(metricsCsv); // after the boot, so that the first tick's counters are the tick's own
@@ -346,7 +350,7 @@ public sealed partial class ServerHost : IClientHost, IDisposable
             if (!_replay)
                 HttpSeam.Install(world, new WebhookRequests(this)); // M10x slice G6: rust-g's HTTP for tg's admin help webhook
             ClientSeam.SetHost(world, this);
-            LevelHeight.Of(world).Set(_config.WallHeight); // the owner (2026-11-20): the one wall height, the clients' too (MapGrid, protocol 91)
+            LevelHeight.Of(world).Set(_config.WallHeight, _config.LevelSpacing); // the one wall height, the clients' too (MapGrid, protocol 91); DV820: and the level spacing
             ShotSpread.Of(world).Set(_config.SpreadScale); // DV96: the share of tg's spread aimed shots keep
             BoilTable.Of(world).Set(_config.BoilRules, _config.BoilVessels); // DV810, DV811: what boils off, before any cup initializes
             if (!_replay)

@@ -1549,6 +1549,38 @@
       }
     },
     {
+      // DEVIATION(DV823): the storey prototype's landing (/obj/structure/stairs/landing, the port's own flat stair piece): a plain steel block that the
+      // renderer scales from the floor to the landing's height in its flight (DV822, tools/models/make_stair_block.py); the same block stands under a
+      // lifted slope. What stands on it rests at its height.
+      "id": "stair_landing",
+      "rotate": false,
+      "icons": [ "icons/obj/stairs.dmi" ],
+      "states": [ "landing" ],
+      "rule": "single",
+      "texture": "model",
+      "rest": "ramp",
+      "source": { "width": 2.0, "height": 2.0 },
+      "fit": { "width": "tile", "height": "wall" },
+      "parts": {
+        "model": "structures/stairs/stair_block.glb"
+      }
+    },
+    {
+      // The storey prototype's tall tree (a private tool): tg's plain pine (pinetrees.dmi pine_1, which no shipped map places) drawn as an 8 m box tree
+      // (tools/models/make_tall_tree.py) to judge an atrium; on the server it is tg's tree, unchanged.
+      "id": "tall_tree",
+      "rotate": false,
+      "icons": [ "icons/obj/fluff/flora/pinetrees.dmi" ],
+      "states": [ "pine_1" ],
+      "rule": "single",
+      "texture": "model",
+      "source": { "width": 3.2, "height": 8.0 },
+      "fit": { "width": "uniform", "height": 8 },
+      "parts": {
+        "model": "structures/flora/tall_tree.glb"
+      }
+    },
+    {
       // D325 (structures/multilevel): tg's ladder (ladders.dm update_icon_state: "ladder[!!up][!!down]"): the foot of a ladder up, the head of one down (its
       // opening on the floor), and one that goes on both ways. They stand as tg draws them, whatever their dir. The hatch frame is picked apart from the ladder
       // (pickApart), so the ladder is aimed at from its own tile (the owner, 2026-11-11). One linked to nothing (ladder00, every ladder of a single-level

@@ -172,6 +172,7 @@ public partial class MapRenderer : Node3D, IStaticPropHost
             {
                 if (IsStaticCandidate(e))
                     planEntities.Add(ToPlan(e));
+                NoteStairs(e); // DV822: every flight measured whole before its models are built
             }
         }
         _plan = ChunkPlanner.Plan(map, pictures ? replica.TurfAppearance : null, planEntities, new PlanOptions { Smooths = pictures ? Smooths : null });
@@ -236,6 +237,7 @@ public partial class MapRenderer : Node3D, IStaticPropHost
             var turfs = new Node3D { Name = "Turfs" };
             root.AddChild(turfs);
             AddTiles(turfs, chunkTiles[chunk], tileMesh, bounds, (chunk.ChunkX, chunk.ChunkY, chunk.Z));
+            AddDecks(turfs, chunk, bounds); // DV821
             AddOccluder(turfs, chunk);
             _turfNodes[(chunk.ChunkX, chunk.ChunkY, chunk.Z)] = turfs;
             _batches[(chunk.ChunkX, chunk.ChunkY, chunk.Z)] = new ChunkBatch(chunk, root, _quadMesh, _pieceMesh, _atlas?.Material, bounds, ModelMeshAt, ModelMaterialAt);
@@ -550,6 +552,7 @@ public partial class MapRenderer : Node3D, IStaticPropHost
             }
         }
         DropEngineTiles(chunk, _rebuildEngines);
+        PlanDecks(chunk); // DV821: the deck's bands follow the turfs, as the ceilings do
         // M5 slice 6 (S4/S5's gap): a wall built or taken down beside a window or grille changes its joints; they are placed again (Rejoin, as
         // for a window built or destroyed beside them). What hangs on the wall follows it here, where the walls the plan asks about have changed.
         if (wallsChanged != null)
@@ -589,6 +592,7 @@ public partial class MapRenderer : Node3D, IStaticPropHost
             batch.Root.AddChild(turfs);
         }
         AddTiles(turfs, tiles, _tileMesh, batch.Bounds, key);
+        AddDecks(turfs, chunk, batch.Bounds);
         AddOccluder(turfs, chunk);
         _turfNodes[key] = turfs;
         if (_atlas != null)
@@ -879,7 +883,10 @@ public partial class MapRenderer : Node3D, IStaticPropHost
         if (JoinsNeighbours(entity.TypePath))
             Rejoin(p.X, p.Y, p.Z); // M5 slice 5: a window or grille built beside others joins them, and they it
         if (placed.Kind == PlacedKind.Piece && placed.Shape == RenderKind.FullWindow)
+        {
             HangAgainAround(p.X, p.Y, p.Z);
+            DirtyDecksOfWindow(p.X, p.Y, p.Z);
+        }
         if (placed.Kind == PlacedKind.Piece && placed.Shape == RenderKind.DirectionalWindow)
             RedrawBorderWindowsAround(p.X, p.Y, p.Z, except: entity.Id);
         if (placed.Kind == PlacedKind.Piece && placed.Shape == RenderKind.Table)
@@ -1023,6 +1030,8 @@ public partial class MapRenderer : Node3D, IStaticPropHost
             }
         }
         _plan.Index.Forget(cell, windowLeft, grilleLeft, frameDoorLeft, doorLeft, girderLeft);
+        if (windowLeft)
+            DirtyDecksOfWindow(cell.X, cell.Y, cell.Z);
         Rejoin(cell.X, cell.Y, cell.Z);
         if (!windowLeft)
             HangAgainAround(cell.X, cell.Y, cell.Z); // (what hung on a window that is gone)
@@ -1182,6 +1191,7 @@ public partial class MapRenderer : Node3D, IStaticPropHost
 
     private void AddRecord(ReplicaEntity entity, Placed placed, ChunkBatch batch)
     {
+        NoteStairs(entity);
         var record = new StaticRecord
         {
             Entity = entity,
@@ -1246,6 +1256,7 @@ public partial class MapRenderer : Node3D, IStaticPropHost
         ModelEntry deckModel = record.Model;
         ClearInstances(record);
         _records.Remove(record.Entity.Id);
+        NoteStairs(record.Entity, there: false);
         if (_byCell.TryGetValue(record.Cell, out List<StaticRecord> here))
             here.Remove(record);
         RebuildDeckLinks(record, deckModel);
@@ -1859,11 +1870,21 @@ public partial class MapRenderer : Node3D, IStaticPropHost
         // a lamp's light layer carries its glow plus 2, so the shader gives lamps their own strength (anomaly_lamp_glow)
         float lampMark = record.Placed.Shape == RenderKind.LightFixture ? 2f : 0f;
         float lying = QuarterTurn(entry);
+        // DEVIATION(DV822): a flight's piece at its tile's rise, lifted to its base, with the steel under it (a landing is that block alone)
+        float flightScale = 1f;
+        if (model.RestOnRamp && TryFlightFit(record, out float flightLift, out float flightHeight))
+        {
+            if (flightLift > 0f)
+                AddStairBlock(record, origin, flightLift);
+            origin += Vector3.Up * flightLift;
+            flightScale = flightHeight / WorldScale.WallHeight;
+        }
         foreach ((int mesh, int picture, float yaw, bool live, float glow, ModelPart spec, bool shaded, Vector3 pivot, AtlasAnimation animation) in parts)
         {
             var instance = new PropInstance
             {
-                Transform = lying != 0f ? LyingTransform(origin, yaw, parts[0].Mesh, lying) : new Transform3D(new Basis(Vector3.Up, yaw), origin),
+                Transform = lying != 0f ? LyingTransform(origin, yaw, parts[0].Mesh, lying)
+                    : new Transform3D(new Basis(Vector3.Up, yaw).Scaled(new Vector3(1f, flightScale, 1f)), origin),
                 Color = new Color(PieceParts.ModeModel / 8f, glow > 0f ? PieceParts.Light / 32f : 0f, glow > 0f ? glow + lampMark : 0f,
                     record.IsDoor ? record.Door.Open : byState ? record.ClosetOpen : 0f),
                 // w 2: a flat-colour piece the shader shades by its normals (prop_atlas.gdshader)

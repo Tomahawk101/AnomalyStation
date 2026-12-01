@@ -487,7 +487,7 @@ public partial class AirflowLayer : Node3D
     private static Aabb CellBox(int x, int y, int z)
     {
         float t = TileSpace.TileSize;
-        return new Aabb(new Vector3(TileSpace.WorldX(x) - t / 2, TileSpace.WorldY(z), TileSpace.WorldZ(y) - t / 2), new Vector3(t, TileSpace.LevelHeight, t));
+        return new Aabb(new Vector3(TileSpace.WorldX(x) - t / 2, TileSpace.WorldY(z), TileSpace.WorldZ(y) - t / 2), new Vector3(t, WorldScale.WallHeight, t));
     }
 
     // ---- the frame ----
@@ -614,7 +614,7 @@ public partial class AirflowLayer : Node3D
     private bool TrySpawnVent(int index, Hole hole, Vector3 eye, float reach)
     {
         Vent vent = hole.Vent;
-        float top = TileSpace.LevelHeight / TileSpace.TileSize;
+        float top = WorldScale.WallHeight / TileSpace.TileSize;
         float strength = VentStrength(vent);
         float span = VentReach(vent);
         for (int attempt = 0; attempt < 4; attempt++)
@@ -745,7 +745,7 @@ public partial class AirflowLayer : Node3D
             FlowCell cell = hole.Cells[Math.Min(i, hole.Cells.Count - 1)];
             if (cell.Sink?.Exits == null) continue;
             Vector3 from = new(cell.X + _rng.RandfRange(-0.45f, 0.45f), cell.Y + _rng.RandfRange(-0.45f, 0.45f),
-                (0.04f + _rng.Randf() * 0.92f) * TileSpace.LevelHeight / TileSpace.TileSize); // floor to ceiling: a breach is open all the way up
+                (0.04f + _rng.Randf() * 0.92f) * WorldScale.WallHeight / TileSpace.TileSize); // floor to ceiling: a breach is open all the way up
             Vector3 world = ToWorld(from, cell.Z);
             if (world.DistanceTo(eye) > reach) continue;
             Stream s = Trace(from, cell, PickExit(cell.Sink, from));
@@ -783,7 +783,7 @@ public partial class AirflowLayer : Node3D
 
     private Stream Trace(Vector3 from, FlowCell start, Face face)
     {
-        float top = TileSpace.LevelHeight / TileSpace.TileSize;
+        float top = WorldScale.WallHeight / TileSpace.TileSize;
         (Vector3 target, Vector3 exit) = FacePoint(face, from, top);
         var points = new List<Vector3>(64) { from };
         var kpa = new List<float>(64) { start.Kpa };
@@ -1099,7 +1099,7 @@ public partial class AirflowLayer : Node3D
         }
         var red = new Color(0.95f, 0.2f, 0.2f, 0.35f);
         var redEdge = new Color(1f, 0.25f, 0.25f, 0.95f);
-        float top = TileSpace.LevelHeight, edge = 0.04f;
+        float top = WorldScale.WallHeight, edge = 0.04f;
         foreach (Hole hole in _holes)
             foreach (Face f in hole.Faces)
             {

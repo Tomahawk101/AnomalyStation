@@ -62,9 +62,9 @@ public partial class AreaView : SubViewportContainer
         float x = (TileSpace.WorldX(area.X1) + TileSpace.WorldX(area.X2)) / 2f;
         float z = (TileSpace.WorldZ(area.Y1) + TileSpace.WorldZ(area.Y2)) / 2f;
         // under the level's ceiling, looking straight down: the ceiling is behind the camera
-        _camera.Position = new Vector3(x, TileSpace.WorldY(area.Z) + TileSpace.LevelHeight * 0.95f, z);
+        _camera.Position = new Vector3(x, TileSpace.WorldY(area.Z) + WorldScale.WallHeight * 0.95f, z);
         _camera.Rotation = new Vector3(-Mathf.Pi / 2f, 0f, 0f);
-        _camera.Far = TileSpace.LevelHeight * 1.5f;
+        _camera.Far = WorldScale.WallHeight * 1.5f;
         int tilesHigh = area.Y2 - area.Y1 + 1, tilesWide = area.X2 - area.X1 + 1;
         float aspect = Size.Y > 0 ? Size.X / Size.Y : 1f;
         // the rectangle fits the view whichever side is the longer

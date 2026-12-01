@@ -195,6 +195,24 @@ public sealed class TileKit
         return true;
     }
 
+    /// <summary>DV821: the mean colour of a layer's picture (its opaque pixels), for a flat strip in a wall's colour.</summary>
+    public Color MeanColour(int page, int layer)
+    {
+        if (page < 0 || page >= _pages.Count || layer < 0 || layer >= _pages[page].Count)
+            return new Color(0.5f, 0.5f, 0.52f);
+        Image image = _pages[page][layer];
+        float r = 0f, g = 0f, b = 0f, weight = 0f;
+        for (int y = 0; y < image.GetHeight(); y++)
+        {
+            for (int x = 0; x < image.GetWidth(); x++)
+            {
+                Color c = image.GetPixel(x, y);
+                (r, g, b, weight) = (r + c.R * c.A, g + c.G * c.A, b + c.B * c.A, weight + c.A);
+            }
+        }
+        return weight > 0f ? new Color(r / weight, g / weight, b / weight) : new Color(0.5f, 0.5f, 0.52f);
+    }
+
     private (int Page, int Layer) Get(long key, Func<Image> make, bool textured)
     {
         if (_layers.TryGetValue(key, out var existing))

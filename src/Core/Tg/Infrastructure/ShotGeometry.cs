@@ -83,6 +83,22 @@ public static class ShotGeometry
     /// <summary>DEVIATION(DV97): the ceiling's height in tile pixels: the world's level height (<see cref="LevelHeight"/>, the server's wall height; 32 for 2 m).</summary>
     public static float CeilingPixels => LevelHeight.Pixels(World.CurrentOrNull);
 
+    /// <summary>DEVIATION(DV820): the distance from one level's floor to the next in tile pixels (<see cref="LevelHeight.SpacingPixels"/>; the
+    /// ceiling's height unless a storey option leaves a deck over it).</summary>
+    public static float LevelPixels => LevelHeight.SpacingPixels(World.CurrentOrNull);
+
+    /// <summary>
+    /// DV820: the shot <paramref name="p"/> in <paramref name="here"/> can go on up into the level above (<see cref="PassLevel"/>'s test): no ceiling of the
+    /// cell's own, and the way up open (open space, a ladder's hatch, or a glass floor the shot passes). Then the deck's height is open to it and it leaves
+    /// the level at the level spacing; else it meets the ceiling at the room height.
+    /// </summary>
+    public static bool OpenAbove(obj_projectile p, turf here)
+    {
+        if (CeilingSystem.Of(World.Current).At((int)Dm.num(here.x), (int)Dm.num(here.y), (int)Dm.num(here.z)).Exists || GET_TURF_ABOVE(here) is not turf next)
+            return false;
+        return InHatch(p, next) || PassesGlass(p) && next is turf_open_floor_glass || Dm.num(here.zPassOut(UP)) != 0 && Dm.num(next.zPassIn(UP)) != 0;
+    }
+
     /// <summary>The height an unaimed shot is drawn at: the middle of a mob's picture (0.8 m, 12.8 px).</summary>
     public const float UnaimedHeightPixels = 12.8f;
 
@@ -157,7 +173,9 @@ public static class ShotGeometry
         (double x, double y) = PointOf(p);
         double dx = x - p.dm_origin_x, dy = y - p.dm_origin_y;
         double travelled = Math.Sqrt(dx * dx + dy * dy);
-        double exit = ((p.dm_slope < 0f ? 0.0 : CeilingPixels) - p.dm_origin_h) / p.dm_slope;
+        // DEVIATION(DV820): a rising line meets the ceiling at the room's height, or, open above, leaves the level at the level spacing
+        double top = p.loc is turf t && OpenAbove(p, t) ? LevelPixels : CeilingPixels;
+        double exit = ((p.dm_slope < 0f ? 0.0 : top) - p.dm_origin_h) / p.dm_slope;
         return Math.Max(0.0, exit - travelled);
     }
 
@@ -187,7 +205,7 @@ public static class ShotGeometry
         await p.forceMove(next);
         if (QDELETED(p) || p.loc != next)
             return false;
-        p.dm_origin_h += down ? CeilingPixels : -CeilingPixels;
+        p.dm_origin_h += down ? LevelPixels : -LevelPixels; // DEVIATION(DV820): a level is the level spacing over the one below
         return true;
     }
 
@@ -325,16 +343,23 @@ public static class ShotGeometry
         dir = 0;
         if (t == null || GET_TURF_ABOVE(t) is not turf)
             return false;
+        // DEVIATION(DV822): the flight rises the level spacing over its slopes (FlightChain), a landing lying flat at its height
+        int tx = (int)Dm.num(t.x), ty = (int)Dm.num(t.y), tz = (int)Dm.num(t.z);
+        (int Piece, int Dir) here = FlightPieceAt(tx, ty, tz);
+        if (here.Piece == FlightChain.None || here.Piece == FlightChain.Slope && double.IsNaN(FlightProgress(here.Dir, 0, 0)))
+            return false;
+        dir = here.Dir;
+        return FlightChain.TryHeight(tx, ty, x / PixelsPerTile - tx, y / PixelsPerTile - ty, LevelPixels, (px, py) => FlightPieceAt(px, py, tz), out height);
+    }
+
+    // DV822: the stair piece on a tile: a landing is a flat, tg's other stairs a slope (FlightChain.Slope), with its dir
+    private static (int Piece, int Dir) FlightPieceAt(int x, int y, int z)
+    {
+        if (locate(x, y, z) is not turf t)
+            return (FlightChain.None, 0);
         foreach (obj_structure_stairs stairs in Dm.each<obj_structure_stairs>(t))
-        {
-            double progress = FlightProgress((int)Dm.num(stairs.dir), x / PixelsPerTile - Dm.num(t.x), y / PixelsPerTile - Dm.num(t.y));
-            if (double.IsNaN(progress))
-                continue;
-            dir = (int)Dm.num(stairs.dir);
-            height = progress * CeilingPixels;
-            return true;
-        }
-        return false;
+            return (stairs is obj_structure_stairs_landing ? FlightChain.Flat : FlightChain.Slope, (int)Dm.num(stairs.dir));
+        return (FlightChain.None, 0);
     }
 
     /// <summary>
@@ -367,11 +392,13 @@ public static class ShotGeometry
         if (p.loc is turf here && !CeilingSystem.Of(World.Current).At((int)Dm.num(here.x), (int)Dm.num(here.y), (int)Dm.num(here.z)).Exists
             && Dm.num(here.zPassOut(UP)) != 0 && GET_TURF_ABOVE(here) is turf above && Dm.num(above.zPassIn(UP)) != 0)
         {
+            if (p.dm_origin_h <= LevelPixels) // DEVIATION(DV820): open above, the deck's height is still this level
+                return;
             p.starting = above;
             await p.forceMove(above);
             if (p.loc == above)
             {
-                p.dm_origin_h -= CeilingPixels;
+                p.dm_origin_h -= LevelPixels;
                 return;
             }
         }
@@ -457,7 +484,7 @@ public static class ShotGeometry
         double distance = Math.Sqrt((tx - x) * (tx - x) + (ty - y) * (ty - y));
         if (distance < 1)
             return;
-        double rise = UnaimedHeightPixels + (Dm.num(at.z) - Dm.num(p.z)) * CeilingPixels - p.dm_origin_h;
+        double rise = UnaimedHeightPixels + (Dm.num(at.z) - Dm.num(p.z)) * LevelPixels - p.dm_origin_h; // DV820
         double pitch = Math.Atan(p.dm_slope) * 180 / Math.PI, wanted = Math.Atan2(rise, distance) * 180 / Math.PI;
         p.dm_slope = SlopeOf(pitch + Math.Clamp(wanted - pitch, -turnDegrees, turnDegrees));
     }

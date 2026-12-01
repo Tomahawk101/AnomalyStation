@@ -7,6 +7,8 @@ namespace Anomaly.Protocol;
 //
 // A click without a Behind has no such bytes, so it is the bytes of version 101. A Behind that is a screen entry or a ceiling, or one on a
 // throw, a put-down or a hover, is refused (BadValue).
+//
+// Also (DV820): MapGrid ends with the level spacing after the wall height.
 
 public static partial class Codec
 {
@@ -35,5 +37,23 @@ public static partial class Codec
         ReadTarget(ref r, out kind, out target, out x, out y, out z, "a click's behind");
         if (kind is not (TargetKind.Entity or TargetKind.Turf))
             throw Bad("a click's behind that is not an entity or a turf");
+    }
+
+    // Version 102, the end of MapGrid after the wall height: [u16 the level spacing in millimetres, wall height..4000]
+    private const long LevelSpacingBytes = 2;
+
+    private static void WriteLevelSpacing(ref WireWriter w, MapGrid m)
+    {
+        if (m.LevelSpacingMillimetres < m.WallHeightMillimetres || m.LevelSpacingMillimetres > MapGrid.MaxWallHeightMillimetres)
+            throw Bad("a MapGrid level spacing outside the wall height..4000 mm");
+        w.WriteUInt16((ushort)m.LevelSpacingMillimetres);
+    }
+
+    private static void ReadLevelSpacing(ref WireReader r, MapGrid m)
+    {
+        int mm = r.ReadUInt16();
+        if (mm < m.WallHeightMillimetres || mm > MapGrid.MaxWallHeightMillimetres)
+            throw Bad("a MapGrid level spacing outside the wall height..4000 mm");
+        m.LevelSpacingMillimetres = mm;
     }
 }

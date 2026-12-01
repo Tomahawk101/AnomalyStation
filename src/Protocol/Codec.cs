@@ -260,7 +260,7 @@ public static partial class Codec
         foreach (string type in message.TurfTypes)
             size += 10 + MaxUtf8(type, Limits.MaxTypePathBytes);
         return size + (long)message.Runs.Count * MaxTurfRunBytes + (long)message.AppearanceRuns.Count * MaxTurfRunBytes
-            + (message.SolidBits?.Length ?? 0) + MaxMapGridV3Size(message) + MaxMapGridV5Size(message) + CeilingBytes(message.Ceilings) + NoParallaxBytes(message) + LinkedBelowBytes(message) + MapLookBytes(message) + WallHeightBytes + TurfLightBytes(message.TurfLights);
+            + (message.SolidBits?.Length ?? 0) + MaxMapGridV3Size(message) + MaxMapGridV5Size(message) + CeilingBytes(message.Ceilings) + NoParallaxBytes(message) + LinkedBelowBytes(message) + MapLookBytes(message) + WallHeightBytes + LevelSpacingBytes + TurfLightBytes(message.TurfLights);
     }
 
     public static int Encode(MapGrid message, Span<byte> destination)
@@ -334,6 +334,7 @@ public static partial class Codec
         WriteLinkedBelow(ref w, message);
         WriteMapLook(ref w, message);
         WriteWallHeight(ref w, message);
+        WriteLevelSpacing(ref w, message); // version 102
         foreach (TurfLightChange c in message.TurfLights) // version 96
             if (c.X > message.Width || c.Y > message.Height || c.Z > message.Levels) throw Bad("a turf light outside the map");
         WriteTurfLights(ref w, message.TurfLights, 2 * cells, false);
@@ -417,6 +418,7 @@ public static partial class Codec
             ReadLinkedBelow(ref r, grid);
             ReadMapLook(ref r, grid);
             ReadWallHeight(ref r, grid);
+            ReadLevelSpacing(ref r, grid); // version 102
             ReadTurfLights(ref r, grid.TurfLights, 2 * cells, false); // version 96
             foreach (TurfLightChange c in grid.TurfLights)
                 if (c.X > grid.Width || c.Y > grid.Height || c.Z > grid.Levels) throw Bad("a turf light outside the map");

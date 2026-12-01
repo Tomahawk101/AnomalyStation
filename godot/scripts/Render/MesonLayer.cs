@@ -85,7 +85,7 @@ public partial class MesonLayer : Node3D
         var wallEdges = new List<Vector3>();
         var floorFaces = new List<Vector3>();
         var floorEdges = new List<Vector3>();
-        float floorY = TileSpace.WorldY(z) + Lift, top = TileSpace.WorldY(z) + TileSpace.LevelHeight;
+        float floorY = TileSpace.WorldY(z) + Lift, top = TileSpace.WorldY(z) + WorldScale.WallHeight;
         Vector3 up = Vector3.Up * (top - floorY), ceiling = Vector3.Up * (top - floorY - Lift);
         bool WallAt(int i, int dx, int dy)
         {
