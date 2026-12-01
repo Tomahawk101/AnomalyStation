@@ -82,4 +82,4 @@ This fixes upstream hint tests so they expect the written names that hints now s
 
 ## Feedback
 
-Please post feedback in this test build's channel on the Anomaly Station Discord.
+Please post feedback in the feedback and suggestions channel on the Anomaly Station Discord.
