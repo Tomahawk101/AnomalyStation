@@ -279,6 +279,9 @@ public enum DevVerb : byte
     /// <summary>D346: <c>givecontrol WHO PLAYER [delete] [force]</c> is tg's admin "Give Direct Control" (admin/verbs/debug.dm:187): PLAYER moves
     /// into WHO; <c>delete</c> deletes PLAYER's old mob (a ghost always is), <c>force</c> takes WHO from the player in it.</summary>
     GiveControl,
+
+    /// <summary>DV817: <c>urc ...</c>, the private build's URC values and boiling points (<see cref="DevCommands.Urc"/>).</summary>
+    Urc,
 }
 
 /// <summary>A parsed dev command; the fields a verb does not use are default.</summary>
@@ -387,6 +390,7 @@ public static class DevCommandLine
         + "  analyze WHO                              tg's healthscan, verbose, to you only\n"
         + "  spawn TYPE [X Y [Z [N [DIR]]]]           tg's spawn panel: N (1 to 100) of an /obj, /mob or /turf type at X Y Z (else at your feet), facing DIR (0: the type's own)\n"
         + "  speedscale F                             the capsule speed scale (above 0, at most " + ServerConfig.MaxMoveSpeedScale.ToString(CultureInfo.InvariantCulture) + ")\n"
+        + "  urc [NAME [VALUE]] | urc reset [NAME|boil] the private build's URC values; urc boil [REAGENT_PATH KELVIN|ANY]: its boiling points; urc preset NAME\n"
         + "  footstride run|walk TILES                the tiles walked per footstep stride, a step every two (above 0, at most 4)\n"
         + "  movefeel ACCEL DECEL BACK STRAFE         ticks to full speed and to a stop (0 to 40), the speed lost going back and sideways (0 to 0.9); 0 0 0 0 is tg's\n"
         + "  minimapmobs on|off                       the living mobs of your level on your minimap (players green, the rest red)\n"
@@ -1020,6 +1024,10 @@ public static class DevCommandLine
                 command = new DevCommand(verb, Mix: arg, Number: number, X: x, Y: y, Z: z, Mode: op, Radius: radius);
                 return true;
             }
+            case DevVerb.Urc:
+                if (w.Length > 4) return Fail(DevCommands.UrcUsage, out error);
+                command = new DevCommand(verb, Mode: string.Join(' ', w[1..]));
+                return true;
             case DevVerb.SpeedScale:
             {
                 if (w.Length != 2) return Fail("usage: speedscale F", out error);
@@ -1229,6 +1237,7 @@ public static class DevCommandLine
             case "analyze": verb = DevVerb.Analyze; return true;
             case "spawn": verb = DevVerb.Spawn; return true;
             case "speedscale": verb = DevVerb.SpeedScale; return true;
+            case "urc": verb = DevVerb.Urc; return true;
             case "speed": verb = DevVerb.Speed; return true;
             case "projspeed": verb = DevVerb.ProjectileSpeed; return true;
             case "footstride": verb = DevVerb.Footstride; return true;

@@ -466,6 +466,71 @@ public static class DevCommands
         return Inv($"a {(walk ? "walking" : "running")} footstep stride is now {tiles:0.##} tiles (a step every {tiles * 2:0.##})");
     }
 
+    /// <summary>The presets <c>urc preset</c> knows (DV817; step 7 adds its own).</summary>
+    private static readonly string[] UrcPresets = [];
+
+    /// <summary>
+    /// DV817: <c>urc</c> lists the URC values (<see cref="UrcTunables"/>); <c>urc NAME [VALUE]</c> shows or sets one;
+    /// <c>urc reset [NAME|boil]</c> puts them back; <c>urc boil [REAGENT_PATH KELVIN|ANY]</c> lists or sets a boil rule's
+    /// temperature (<see cref="BoilTable.SetBoils"/>); <c>urc preset NAME</c> applies a named set of values.
+    /// </summary>
+    public static string Urc(params string[] words)
+    {
+        World world = World.Current;
+        UrcTunables.Install(world);
+        var boil = BoilTable.Of(world);
+        switch (words)
+        {
+            case []:
+                return Inv($"{UrcTunables.All.Count} URC values:\n") + string.Join("\n", UrcTunables.All);
+            case ["reset"]:
+                UrcTunables.Reset(world);
+                boil.ResetBoils();
+                return "every URC value is back at its default, and every boiling point at its starting one";
+            case ["reset", var what] when what.Equals("boil", StringComparison.OrdinalIgnoreCase):
+                boil.ResetBoils();
+                return "every boiling point is back at its starting one";
+            case ["reset", var name]:
+            {
+                if (UrcTunables.Find(name) is not { } entry)
+                    return NoUrcValue(name);
+                UrcTunables.Reset(world, entry);
+                return entry.ToString();
+            }
+            case ["preset", var name]:
+                return Inv($"no URC preset '{name}'; the presets: {(UrcPresets.Length == 0 ? "none" : string.Join(", ", UrcPresets))}");
+            case ["boil"]:
+                return string.Join("\n", boil.Rules.Zip(boil.StartingRules, (now, start) => Inv($"{DmTypes.PathOf(now.Reagent)}: {Kelvin(now.Boils)} (starting {Kelvin(start.Boils)})")));
+            case ["boil", var path, var value]:
+            {
+                Type reagent = DmTypes.FromPath(path);
+                if (!BoilRule.TryKelvin(value, out float? kelvin))
+                    return Inv($"'{value}' is neither a temperature in kelvin nor ANY");
+                if (reagent == null || !boil.SetBoils(reagent, kelvin))
+                    return Inv($"no boil rule for '{path}' (urc boil lists them)");
+                return Inv($"{path} now boils {(kelvin is { } k ? $"at {k:0.##} K" : "at any temperature")}");
+            }
+            case [var name]:
+                return UrcTunables.Find(name)?.ToString() ?? NoUrcValue(name);
+            case [var name, var text]:
+            {
+                if (UrcTunables.Find(name) is not { } entry)
+                    return NoUrcValue(name);
+                if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value) || !UrcTunables.Set(world, entry, value))
+                    return Inv($"{entry.Name} takes {entry.Min:0.###} to {entry.Max:0.###} {entry.Unit}; '{text}' refused");
+                return entry.ToString();
+            }
+            default:
+                return UrcUsage;
+        }
+
+        static string Kelvin(float? kelvin) => kelvin is { } k ? Inv($"{k:0.##} K") : "any temperature";
+        static string NoUrcValue(string name) => $"no URC value '{name}' (urc lists them)";
+    }
+
+    /// <summary>The <c>urc</c> syntax.</summary>
+    public const string UrcUsage = "usage: urc [NAME [VALUE]] | urc reset [NAME|boil] | urc boil [REAGENT_PATH KELVIN|ANY] | urc preset NAME";
+
     /// <summary><c>speed WHO F</c>: one capsule's speed times F over the world's scale (<see cref="LocomotionSeam.SetOwnSpeed"/>).</summary>
     public static string Speed(mob_living target, float multiplier)
         => LocomotionSeam.SetOwnSpeed(target, multiplier)

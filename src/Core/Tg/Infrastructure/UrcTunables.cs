@@ -1,0 +1,102 @@
+// Anomaly Station code, not a translation of tg: the numbers URC itself invents, tunable during a round (DV817).
+using System.Globalization;
+using System.Linq;
+using Anomaly.Core.Kernel;
+
+namespace Anomaly.Core.Tg;
+
+// DEVIATION(DV817): every number URC invents is one entry here, per world, hashed off its default and set live by the dev command urc.
+/// <summary>
+/// The numbers URC itself invents, each with its default, range and unit. Code reads <see cref="Entry.Value"/>, the current
+/// world's value (the default outside a world), where it uses the number, so a change takes effect at the next use. A value
+/// off its default is part of the world's state hash; values are not kept across a restart. tg's own numbers are not here.
+/// </summary>
+public static class UrcTunables
+{
+    /// <summary>One named number. <see cref="Value"/> is the current world's.</summary>
+    public sealed class Entry(int index, string name, float @default, float min, float max, string unit, string doc)
+    {
+        internal readonly int Index = index;
+        public string Name { get; } = name;
+        public float Default { get; } = @default;
+        public float Min { get; } = min;
+        public float Max { get; } = max;
+        public string Unit { get; } = unit;
+        public string Doc { get; } = doc;
+
+        public float Value => World.CurrentOrNull is { } world ? Values.Of(world).Current[Index] : Default;
+
+        public override string ToString() => string.Create(CultureInfo.InvariantCulture,
+            $"{Name} = {Value:0.###} {Unit} (default {Default:0.###}, {Min:0.###} to {Max:0.###}): {Doc}");
+    }
+
+    private static readonly List<Entry> Entries = [];
+
+    public static IReadOnlyList<Entry> All => Entries;
+
+    private static Entry Add(string name, float @default, float min, float max, string unit, string doc)
+    {
+        var entry = new Entry(Entries.Count, name, @default, min, max, unit, doc);
+        Entries.Add(entry);
+        return entry;
+    }
+
+    public static readonly Entry PuddleCapacity = Add("puddle.capacity", FloorPuddle.Capacity, 10, 1000, "u", "units of liquid one floor tile holds");
+    public static readonly Entry PuddleSpreadTiles = Add("puddle.spread_tiles", 64, 1, 256, "tiles", "the most tiles one pour may look at while it spreads");
+    public static readonly Entry PuddleDryingSeconds = Add("puddle.drying_seconds", 1.5f, 0.1f, 60, "s per u", "how long a unit of a puddle's water takes to dry (tg's wet time a unit)");
+    public static readonly Entry PuddleTouchUnits = Add("puddle.touch_units", obj_effect_decal_cleanable_mixed_spill.Touch, 0, 10, "u", "what a barefoot or crawling step onto a puddle takes of its mix");
+    public static readonly Entry PuddleDrinkSeconds = Add("puddle.drink_seconds", 2, 0, 10, "s", "how long a drinker kneels for a gulp from a puddle");
+    public static readonly Entry PuddleWetFloorSeconds = Add("puddle.wet_floor_seconds", 3, 1, 30, "s", "the wet time a water or frozen puddle keeps on its floor");
+    public static readonly Entry PuddleBigIconUnits = Add("puddle.big_icon_units", 25, 1, 100, "u", "the units from which a puddle shows its big sprite");
+
+    /// <summary>The entry named <paramref name="name"/>, or null.</summary>
+    public static Entry Find(string name) => Entries.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Sets <paramref name="entry"/> in <paramref name="world"/>; false, and nothing changes, when the value is outside its range.</summary>
+    public static bool Set(World world, Entry entry, float value)
+    {
+        if (!(value >= entry.Min && value <= entry.Max))
+            return false;
+        Values.Of(world).Current[entry.Index] = value;
+        return true;
+    }
+
+    /// <summary>Puts <paramref name="entry"/>, or every entry when null, back at its default in <paramref name="world"/>.</summary>
+    public static void Reset(World world, Entry entry = null)
+    {
+        float[] current = Values.Of(world).Current;
+        if (entry != null)
+            current[entry.Index] = entry.Default;
+        else
+            foreach (Entry e in Entries)
+                current[e.Index] = e.Default;
+    }
+
+    // The values of one world. Its hash contributor adds the entries off their defaults and the boil temperatures off their
+    // starting ones (BoilTable.HashLive), so a world at its defaults hashes as before this table.
+    private sealed class Values
+    {
+        internal readonly float[] Current = Entries.Select(e => e.Default).ToArray();
+
+        private Values(World world) =>
+            world.AddStateHasher(nameof(UrcTunables), static (World w, ref StateHasher h) => Of(w).Hash(w, ref h));
+
+        internal static Values Of(World world) => world.GetExtension(static w => new Values(w));
+
+        private void Hash(World world, ref StateHasher h)
+        {
+            for (int i = 0; i < Current.Length; i++)
+            {
+                if (Current[i] != Entries[i].Default)
+                {
+                    h.Add(i);
+                    h.Add(Current[i]);
+                }
+            }
+            BoilTable.Of(world).HashLive(ref h);
+        }
+    }
+
+    /// <summary>Makes sure <paramref name="world"/>'s values exist, so that its hash contributor runs (a live boil change needs it).</summary>
+    internal static void Install(World world) => Values.Of(world);
+}

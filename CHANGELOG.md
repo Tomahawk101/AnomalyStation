@@ -39,6 +39,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - What someone throws up now lands in the puddle on the floor, where it can be sampled, mopped or drunk.
 - A gibbed body now leaves the chemicals in its blood on the floor as a puddle.
 - Foam now leaves the liquid it carried as thin puddles when it fades, less what it soaked into people.
+- Admins can tune the liquid and gas numbers of the private build during a round with the urc dev command.
 - MetaStation's janitor closet has a floor drain: crowbar the cart on its grate to empty the mop bucket without a mess.
 
 ### Changed

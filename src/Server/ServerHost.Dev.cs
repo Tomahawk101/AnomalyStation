@@ -48,7 +48,7 @@ public sealed partial class ServerHost
             return;
         }
         string reply = RunDev(dev, text, requester);
-        if (dev.Verb is DevVerb.Effects or DevVerb.Reagents && reply != null)
+        if (dev.Verb is DevVerb.Effects or DevVerb.Reagents or DevVerb.Urc && reply != null)
             ReplyLines(s, reply); // a list: a line per message, as the help
         else
             ReplyTo(s, reply);
@@ -164,6 +164,8 @@ public sealed partial class ServerHost
                 return string.Create(CultureInfo.InvariantCulture, $"capsule speed scale is now {dev.Number:0.###}");
             case DevVerb.ProjectileSpeed:
                 return DevCommands.ProjectileSpeed(dev.Number);
+            case DevVerb.Urc:
+                return DevCommands.Urc(dev.Mode.Split(' ', StringSplitOptions.RemoveEmptyEntries));
             case DevVerb.Footstride:
                 return DevCommands.Footstride(dev.Mode == "walk", dev.Number);
             case DevVerb.MinimapMobs:

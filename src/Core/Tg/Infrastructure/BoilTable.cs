@@ -33,24 +33,25 @@ public sealed record BoilRule(Type Reagent, string Gas, float MolesPerUnit, floa
             error = $"'{f[1]}' is not a gas id";
         else if (!float.TryParse(f[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float moles) || !(moles > 0) || !float.IsFinite(moles))
             error = $"'{f[2]}' is not a number of moles above 0";
-        else if (!Kelvin(f[3], out float? boils))
+        else if (!TryKelvin(f[3], out float? boils))
             error = $"'{f[3]}' is neither a temperature in kelvin nor ANY";
         else if (f.Length == 5 && !f[4].Equals("FLOOR", StringComparison.OrdinalIgnoreCase))
             error = $"'{f[4]}' is not FLOOR";
         else
             return new BoilRule(reagent, f[1], moles, boils, f.Length == 5);
         return null;
+    }
 
-        static bool Kelvin(string text, out float? kelvin)
-        {
-            kelvin = null;
-            if (text.Equals("ANY", StringComparison.OrdinalIgnoreCase))
-                return true;
-            if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value) || value < 0 || !float.IsFinite(value))
-                return false;
-            kelvin = value;
+    /// <summary>Reads a boiling point: kelvin (finite, not negative) or <c>ANY</c> (null).</summary>
+    public static bool TryKelvin(string text, out float? kelvin)
+    {
+        kelvin = null;
+        if (text.Equals("ANY", StringComparison.OrdinalIgnoreCase))
             return true;
-        }
+        if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value) || value < 0 || !float.IsFinite(value))
+            return false;
+        kelvin = value;
+        return true;
     }
 
     // tg's own gas reagents (FloorPuddle.FormsGas) and liquid plasma keep tg's rules.
@@ -102,6 +103,9 @@ public sealed class BoilTable
 
     public IReadOnlyList<BoilRule> Rules { get; private set; } = DefaultRules;
 
+    /// <summary>The rules as <see cref="Set"/> set them, before any live change (<see cref="SetBoils"/>).</summary>
+    public IReadOnlyList<BoilRule> StartingRules { get; private set; } = DefaultRules;
+
     public IReadOnlyList<Type> Vessels { get; private set; } = DefaultVessels;
 
     public static BoilTable Of(World world) => world.GetExtension(static _ => new BoilTable());
@@ -112,8 +116,39 @@ public sealed class BoilTable
     /// <summary>Sets the rules and the vessels; null keeps the built-in ones. Set before the world's atoms initialize: a cup reads the vessels when it does.</summary>
     public void Set(IReadOnlyList<BoilRule> rules, IReadOnlyList<Type> vessels)
     {
-        Rules = rules ?? DefaultRules;
+        Rules = StartingRules = rules ?? DefaultRules;
         Vessels = vessels ?? DefaultVessels;
+    }
+
+    /// <summary>
+    /// DV817: during a round, sets the temperature at which <paramref name="reagent"/>'s rule boils (null: at any temperature);
+    /// false when it has no rule. A puddle or cup checks it at its next boil check.
+    /// </summary>
+    public bool SetBoils(Type reagent, float? kelvin)
+    {
+        BoilRule[] rules = Rules.ToArray();
+        int i = Array.FindIndex(rules, rule => rule.Reagent == reagent);
+        if (i < 0)
+            return false;
+        rules[i] = rules[i] with { Boils = kelvin };
+        Rules = rules;
+        return true;
+    }
+
+    /// <summary>DV817: every rule back at its starting temperature.</summary>
+    public void ResetBoils() => Rules = StartingRules;
+
+    /// <summary>DV817: adds the temperatures changed since <see cref="Set"/> (UrcTunables' hash contributor); nothing at the starting ones.</summary>
+    internal void HashLive(ref StateHasher h)
+    {
+        for (int i = 0; i < Rules.Count; i++)
+        {
+            if (Rules[i].Boils != StartingRules[i].Boils)
+            {
+                h.Add(i);
+                h.Add(Rules[i].Boils ?? -1f);
+            }
+        }
     }
 
     /// <summary>A <c>BOIL_VESSEL</c> path: a cup type (its subtypes included); null with <paramref name="error"/> otherwise.</summary>
