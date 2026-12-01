@@ -300,7 +300,7 @@ public static class FloorPuddle
     /// Whether air could pass between two neighbouring tiles: tg's turf_open/can_atmos_pass (LINDA_system.dm:22) without its
     /// superconductivity bookkeeping. No closed turf, and no object on either tile (a closed door, a window) blocks the way.
     /// </summary>
-    private static bool Passable(turf from, turf to)
+    internal static bool Passable(turf from, turf to)
     {
         if (Dm.truthy(from.blocks_air) || Dm.truthy(to.blocks_air))
             return false;
@@ -548,7 +548,7 @@ public partial class datum_reagent_confetti { public override bool dm_spent_on_t
 public partial class datum_reagent_glitter { public override bool dm_spent_on_turf(turf floor) => true; } // its glitter decal
 public partial class datum_reagent_uranium { public override bool dm_spent_on_turf(turf floor) => true; } // its glowing goo
 public partial class datum_reagent_toxin_acid { public override bool dm_spent_on_turf(turf floor) => true; } // the tile's acid coating (industrial waste: its own decal)
-public partial class datum_reagent_fuel { public override bool dm_spent_on_turf(turf floor) => true; } // its fuel pool
+public partial class datum_reagent_fuel { public override bool dm_spent_on_turf(turf floor) => true; } // its fuel pool, which keeps the units (DV827)
 public partial class datum_reagent_thermite { public override bool dm_spent_on_turf(turf floor) => true; } // the thermite coating
 public partial class datum_reagent_carpet { public override bool dm_spent_on_turf(turf floor) => true; } // the carpet it lays
 public partial class datum_reagent_metalgen { public override bool dm_spent_on_turf(turf floor) => true; } // the floor it transmutes

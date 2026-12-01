@@ -141,6 +141,7 @@ public static class UrcBurn
 // DEVIATION(DV819): a burning puddle or open drink. Each SSobj tick it burns tg's burner amount times burn.rate_multiplier,
 // releases that fuel's energy into its tile's air with oxygen used and CO2 and water vapor made, and a puddle keeps a hotspot
 // sized to carry that energy and lights the puddles beside it. Water or foam on a puddle's tile, or an extinguisher, puts it out.
+// DV827: tg's fuel pool burns the same way, as a floor liquid; going out clears its burning flag, and an empty pool is deleted.
 [DmPath("/datum/component/urc_burning")]
 public partial class datum_component_urc_burning : datum_component
 {
@@ -148,7 +149,7 @@ public partial class datum_component_urc_burning : datum_component
 
     public override async DmTask<object> Initialize(params object[] __extra)
     {
-        if (parent is not (obj_effect_decal_cleanable_mixed_spill or obj_item_reagent_containers_cup))
+        if (parent is not (obj_effect_decal_cleanable_mixed_spill or obj_effect_decal_cleanable_fuel_pool or obj_item_reagent_containers_cup))
             return COMPONENT_INCOMPATIBLE;
         START_PROCESSING(SSobj, this);
         return null;
@@ -157,13 +158,20 @@ public partial class datum_component_urc_burning : datum_component
     public override object Destroy(float? force = null)
     {
         STOP_PROCESSING(SSobj, this);
-        return base.Destroy(force);
+        var pool = parent as obj_effect_decal_cleanable_fuel_pool;
+        if (pool != null)
+            pool.burning = FALSE;
+        object dot = base.Destroy(force);
+        // after the component has left the pool, so the pool's own Destroy does not delete it again
+        if (pool != null && !QDELETED(pool) && !(((datum_reagents)pool.reagents).total_volume > 0))
+            qdel(pool);
+        return dot;
     }
 
     public override async DmTask RegisterWithParent()
     {
         RegisterSignal(parent, COMSIG_ATOM_ITEM_INTERACTION, nameof(on_item_interaction));
-        if (parent is obj_effect_decal_cleanable_mixed_spill { loc: turf floor })
+        if (parent is obj_effect_decal_cleanable { loc: turf floor })
             RegisterSignal(floor, COMSIG_ATOM_EXPOSE_REAGENTS, nameof(on_tile_exposed));
         else
             ((atom)parent).add_overlay(GLOB.fire_overlay);
@@ -172,7 +180,7 @@ public partial class datum_component_urc_burning : datum_component
     public override async DmTask UnregisterFromParent(params object[] __extra)
     {
         UnregisterSignal(parent, COMSIG_ATOM_ITEM_INTERACTION);
-        if (parent is obj_effect_decal_cleanable_mixed_spill { loc: turf floor })
+        if (parent is obj_effect_decal_cleanable { loc: turf floor })
             UnregisterSignal(floor, COMSIG_ATOM_EXPOSE_REAGENTS);
         else
             ((atom)parent).cut_overlay(GLOB.fire_overlay);
@@ -199,7 +207,7 @@ public partial class datum_component_urc_burning : datum_component
     {
         var container = (atom)parent;
         var holder = (datum_reagents)container.reagents;
-        bool puddle = container is obj_effect_decal_cleanable_mixed_spill;
+        bool puddle = container is obj_effect_decal_cleanable;
         if (container is obj_item_reagent_containers_cup cup && !UrcBurn.IsOpenDrink(cup)
             || get_turf(container) is not turf_open { air: datum_gas_mixture air } floor
             || Dm.num(air.moles[typeof(datum_gas_oxygen)]) < UrcBurn.MinimumOxygen
@@ -214,7 +222,8 @@ public partial class datum_component_urc_burning : datum_component
         float oxygenLeft = Dm.num(air.moles[typeof(datum_gas_oxygen)]) - UrcBurn.MinimumOxygen;
         if (oxygenUse > oxygenLeft)
             burns = burns.Select(b => b with { units = b.units * oxygenLeft / oxygenUse }).ToList();
-        if (puddle)
+        // DV827: a fuel pool never takes heat from the air (no DV803), so it has no stored heat to give back.
+        if (container is obj_effect_decal_cleanable_mixed_spill)
             UrcBurn.ReleaseStoredHeat(air, burns.Sum(b => b.units), holder.chem_temp);
         foreach (var (type, units, _) in burns)
             Waiting.NoSleep(holder.remove_reagent(type, units));
@@ -225,7 +234,7 @@ public partial class datum_component_urc_burning : datum_component
             if (floor.active_hotspot == null && temperature < flame)
             {
                 float volume = UrcBurn.FlameVolume(energy, air, flame);
-                Dm.@new<obj_effect_hotspot>(floor, volume, flame);
+                Dm.@new(container is obj_effect_decal_cleanable_fuel_pool pool ? pool.hotspot_type : typeof(obj_effect_hotspot), floor, volume, flame);
                 direct = energy - volume * capacity * (flame - temperature) / Dm.num(air.volume);
             }
             _addtimer(Dm.@new<datum_callback>(this, nameof(ignite_others)), 0.5f * SECONDS);
@@ -243,12 +252,22 @@ public partial class datum_component_urc_burning : datum_component
         return null;
     }
 
-    /// <summary>Lights the puddles beside a burning puddle, as tg's fuel pool lights its neighbours (fuel.dm:69-77).</summary>
+    /// <summary>
+    /// Lights the puddles and fuel pools beside a burning puddle, as tg's fuel pool lights its neighbours (fuel.dm:69-77); a
+    /// burning pool runs that tg proc itself, which DV827 extends to puddles.
+    /// </summary>
     public void ignite_others()
     {
         if (QDELETED(this) || get_turf((atom)parent) is not turf here)
             return;
+        if (parent is obj_effect_decal_cleanable_fuel_pool burningPool)
+        {
+            burningPool.ignite_others();
+            return;
+        }
         foreach (var other in Dm.each<obj_effect_decal_cleanable_mixed_spill>(range(1, here)))
             Waiting.Detach(UrcBurn.TryLight(other, null, null));
+        foreach (var pool in Dm.each<obj_effect_decal_cleanable_fuel_pool>(range(1, here)))
+            pool.ignite();
     }
 }

@@ -36,7 +36,7 @@ public class UrcBurnGameplayTests
 
     private const int X = 148, Y = 107;
 
-    private sealed class Closet : IDisposable
+    internal sealed class Closet : IDisposable
     {
         public RealHeadlessWorld World;
         public RealHeadlessWorld.Player Player;
@@ -44,11 +44,11 @@ public class UrcBurnGameplayTests
         public List<string> Texts = [];
         private int _runtimes;
 
-        public Closet(ulong seed)
+        public Closet(ulong seed, string role = "Janitor")
         {
             World = new RealHeadlessWorld(new LoopbackOptions { Seed = seed, TimeoutSteps = 40000 },
                 MapJoinTests.MapConfig("metastation", MetaServer.Folder()), strict: false);
-            Player = World.Join("Janitor");
+            Player = World.Join(role);
             Player.Client.ServerTextReceived += t => Texts.Add(t.Html);
             using (World.World.Enter())
             {

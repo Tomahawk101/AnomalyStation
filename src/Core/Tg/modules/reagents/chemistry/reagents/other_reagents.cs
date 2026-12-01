@@ -308,12 +308,7 @@ public partial class datum_reagent_fuel : datum_reagent
         if (!istype(exposed_turf, typeof(turf)) || isspaceturf(exposed_turf))
             return dot;
 
-        if (Dm.num(reac_volume) < 5)
-            return dot;
-
-        obj_effect_decal_cleanable_fuel_pool pool = exposed_turf.spawn_unique_cleanable(typeof(obj_effect_decal_cleanable_fuel_pool)) as obj_effect_decal_cleanable_fuel_pool;
-        if (pool != null)
-            pool.burn_amount = max(min(round(Dm.num(reac_volume) / 5), 10), 1);
+        await UrcFuelPool.Receive(exposed_turf, this, Dm.num(reac_volume)); // DEVIATION(DV827): the pool keeps every unit spilled.
         return dot;
     }
 }
