@@ -60,6 +60,7 @@ public partial class mob_living_carbon : mob_living
             await M.forceMove(Tsec);
             visible_message(span_danger(I18n.T("[] bursts out of []!", M, this)));
         }
+        await FloorPuddle.DropBloodstream(this, Tsec); // DEVIATION(DV815): the bloodstream lands where the body was, as a splash, instead of being deleted with it.
         await base.gib(drop_bitflags);
     }
 

@@ -233,6 +233,19 @@ public static class FloorPuddle
     }
 
     /// <summary>
+    /// DV815: a gibbed body's bloodstream lands where the body was, as a splash: tg's tile exposure once, then a puddle
+    /// (<see cref="KeepOnFloor"/>). Anywhere but a solid floor it stays in the body and goes with the mob, as in tg.
+    /// </summary>
+    public static async DmTask DropBloodstream(mob_living_carbon body, atom where)
+    {
+        var holder = (datum_reagents)body.reagents;
+        if (where is not turf_open_floor floor || isgroundlessturf(floor) || !(holder?.total_volume > 0))
+            return;
+        await holder.expose(floor, TOUCH);
+        await KeepOnFloor(floor, holder, body);
+    }
+
+    /// <summary>
     /// Moves the excess of <paramref name="origin"/>'s puddle over 100 units outward, ring by ring (breadth-first), split
     /// evenly over each ring's tiles with room; a tile that fills passes its share on. It goes only where air could pass (no
     /// wall, closed door or window between the tiles). On a solid floor it joins or starts that tile's puddle; onto space it
