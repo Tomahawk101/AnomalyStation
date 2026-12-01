@@ -51,7 +51,8 @@ public static class FloorPuddle
     /// </summary>
     public static void Boil(datum_reagents holder, atom from, bool onFloor, bool thresholdsOnly = false)
     {
-        // DEVIATION(DV846): below outside.vacuum_kpa only the pressure's share of what boils becomes gas; the rest vanishes.
+        // DEVIATION(DV846): below outside.vacuum_kpa only the pressure's share of what boils becomes gas and the rest vanishes,
+        // except on a spaced station floor, where all of it becomes gas.
         float gasShare = get_turf(from) is turf_open { air: datum_gas_mixture } here ? UrcOutside.GasShare(here) : 1;
         foreach (var (reagent, gas, molesPerUnit, boils, floorOnly) in BoilTable.Current.Rules)
         {
@@ -759,7 +760,8 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
     {
         var pool = (datum_reagents)reagents;
         float temperature = pool.chem_temp, plain = min(water, dried);
-        bool airborne = UrcOutside.Pressure(floor) > UrcTunables.OutsideVacuumKpa.Value; // DEVIATION(DV846): in vacuum the dried water leaves no vapor
+        // DEVIATION(DV846): in vacuum the dried water leaves no vapor, except on a spaced station floor
+        bool airborne = UrcOutside.Pressure(floor) > UrcTunables.OutsideVacuumKpa.Value || UrcOutside.IsSpacedStation(floor);
         if (plain > 0)
         {
             await pool.remove_reagent(typeof(datum_reagent_water), plain);

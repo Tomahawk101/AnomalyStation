@@ -348,6 +348,136 @@ public class UrcOutsideTests(ITestOutputHelper output)
         r.AssertNoRuntimes();
     }
 
+    /// <summary>
+    /// <see cref="Seal"/>s the tile at 0 kPa and moves it into a station area (a science lab): a spaced station floor (VF). The empty
+    /// air is set to <paramref name="kelvin"/>, which the next puddle takes; 320 K keeps its vapor from condensing back (DV808).
+    /// </summary>
+    private static void Spaced(AudioRoom r, float kelvin = 320)
+    {
+        Seal(r);
+        r.In(() =>
+        {
+            Floor().change_area((area)Floor().loc, Dm.@new<area_station_science_lab>());
+            ((datum_gas_mixture)Floor().air).temperature = kelvin;
+        });
+    }
+
+    private static float Vapor(AudioRoom r, int x = X, int y = Y) => r.In(() => Moles(typeof(datum_gas_water_vapor), x, y));
+
+    [Fact]
+    public void V1_water_on_a_spaced_station_floor_fades_into_its_air()
+    {
+        var r = Room(8480);
+        Spaced(r);
+        Tune(r, "puddle.drying_seconds", 60);
+        Tune(r, "outside.spaced_half_life", 60);
+        var p = Puddle(r, (typeof(datum_reagent_water), 20));
+        Run(r, 60);
+        float water = r.In(() => Amount(p, typeof(datum_reagent_water))), vapor = Vapor(r);
+        output.WriteLine($"V1: water {water:0.000} u, vapor {vapor:0.0000} mol; water + 20 x vapor = {water + vapor * FloorPuddle.UnitsPerMole:0.000} u");
+        Assert.Equal(20, water + vapor * FloorPuddle.UnitsPerMole, 0.05f);
+        Assert.True(water < 10, "the water faded");
+        r.AssertNoRuntimes();
+    }
+
+    [Fact]
+    public void V2_water_on_a_spaced_station_floor_dries_at_the_default_into_its_air()
+    {
+        var r = Room(8481);
+        Spaced(r);
+        var p = Puddle(r, (typeof(datum_reagent_water), 20));
+        Run(r, 30);
+        float water = r.In(() => Amount(p, typeof(datum_reagent_water))), vapor = Vapor(r);
+        output.WriteLine($"V2: water {water:0.000} u after 30 s; the tile gained {vapor:0.0000} mol vapor, {r.In(() => Pressure()):0.000} kPa");
+        Assert.Equal(0, water, 0.01f);
+        Assert.Equal(1, vapor, 0.02f);
+        r.AssertNoRuntimes();
+    }
+
+    [Fact]
+    public void V3_V8_juice_and_liquid_plasma_on_a_spaced_station_floor_fade_as_in_vacuum_with_no_gas()
+    {
+        var r = Room(8482);
+        Spaced(r);
+        Tune(r, "outside.fade_half_life", 60);
+        var p = Puddle(r, (typeof(datum_reagent_consumable_orangejuice), 20));
+        Run(r, 60);
+        float juice = Juice(r, p), gas = r.In(() => AllMoles());
+        output.WriteLine($"V3: juice {juice:0.000} u after 60 s; tile gas {gas:0.0000} mol");
+        Assert.Equal(10, juice, 0.01f);
+        Assert.Equal(0, gas, 0.0001f);
+
+        var r8 = Room(8488);
+        Spaced(r8, T20C);
+        Tune(r8, "outside.fade_half_life", 60);
+        var q = Puddle(r8, (typeof(datum_reagent_toxin_plasma), 20));
+        Run(r8, 60);
+        float plasma = r8.In(() => Amount(q, typeof(datum_reagent_toxin_plasma))), plasmaGas = r8.In(() => Moles(typeof(datum_gas_plasma)));
+        output.WriteLine($"V8: liquid plasma {plasma:0.000} u after 60 s at {r8.In(() => Holder(q).chem_temp):0.0} K; plasma gas {plasmaGas:0.0000} mol");
+        Assert.Equal(10, plasma, 0.01f);
+        Assert.Equal(0, plasmaGas, 0.0001f);
+        r.AssertNoRuntimes();
+        r8.AssertNoRuntimes();
+    }
+
+    [Fact]
+    public void V4_V5_water_boiling_at_0_kPa_makes_all_its_vapor_on_a_station_floor_and_none_off_station()
+    {
+        float Boiled(AudioRoom r)
+        {
+            var p = Puddle(r, (typeof(datum_reagent_water), 20));
+            r.In(() => Holder(p).set_temperature(380));
+            Assert.Equal(0, r.In(() => Amount(p, typeof(datum_reagent_water))), 0.001f);
+            return Vapor(r);
+        }
+        var station = Room(8484);
+        Spaced(station);
+        var testroom = Room(8485);
+        Seal(testroom);
+        float onStation = Boiled(station), offStation = Boiled(testroom);
+        output.WriteLine($"V4: {onStation:0.0000} mol vapor on the spaced station floor; V5: {offStation:0.0000} mol in the test room's area");
+        Assert.Equal(1, onStation, 0.01f);
+        Assert.Equal(0, offStation, 0.0001f);
+        station.AssertNoRuntimes();
+        testroom.AssertNoRuntimes();
+    }
+
+    [Fact]
+    public void V6_liquid_halon_on_a_spaced_station_floor_at_200_K_halves_into_its_air_in_600_s()
+    {
+        var r = Room(8486);
+        Spaced(r, 200);
+        Tune(r, "outside.spaced_half_life", 600);
+        var p = Puddle(r, (typeof(datum_reagent_halon), 10));
+        Run(r, 600);
+        float halon = r.In(() => Amount(p, typeof(datum_reagent_halon))), gas = r.In(() => Moles(typeof(datum_gas_halon)));
+        output.WriteLine($"V6: {halon:0.000} u halon left; {gas:0.0000} mol halon in the air");
+        Assert.Equal(5, halon, 0.05f);
+        Assert.Equal(0.25f, gas, 0.01f);
+        r.AssertNoRuntimes();
+    }
+
+    [Fact]
+    public void V7_beside_open_space_the_vapor_vents_away()
+    {
+        var r = Room(8487);
+        Spaced(r);
+        r.In(() => Waiting.NoSleep(locate(X + 1, Y, 1).ChangeTurf(typeof(turf_open_space))));
+        r.Step(Second);
+        var p = Puddle(r, (typeof(datum_reagent_water), 20));
+        var seen = new List<float>();
+        for (int s = 0; s < 40; s++)
+        {
+            r.Step(Second);
+            seen.Add(Vapor(r));
+        }
+        float water = r.In(() => Amount(p, typeof(datum_reagent_water)));
+        output.WriteLine($"V7: water {water:0.000} u; the tile's vapor each second: {string.Join(", ", seen.Select(m => m.ToString("0.0000")))} mol");
+        Assert.Equal(0, water, 0.01f);
+        Assert.True(seen[^1] < 0.05f, "the vapor vented");
+        r.AssertNoRuntimes();
+    }
+
     private static float Round(float units) => MathF.Round(units, 2);
 
     /// <summary>A fuel pool, an ant pile and a sugar pile of <paramref name="units"/> each and a real-blood splatter of <paramref name="blood"/> backed units on the tile.</summary>

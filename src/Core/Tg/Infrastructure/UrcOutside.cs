@@ -15,11 +15,13 @@ namespace Anomaly.Core.Tg;
 /// DV846: floor holders (puddles, powder piles, fuel pools, solids' decals, blood splatters) fade by a half-life where their floor
 /// is open to space or outdoors. At or below <c>outside.vacuum_kpa</c> every reagent fades at <c>outside.fade_half_life</c> and
 /// vanishes with no gas. On an outdoor area's floor with air, only gas-capable reagents fade, at <c>outside.planet_half_life</c>,
-/// into the tile's air; the rest stay until cleaned, as tg. Nothing fades while reagent weather falls on the area.
+/// into the tile's air; the rest stay until cleaned, as tg. On a station area's floor at or below the threshold (spaced), gas-capable
+/// reagents leave into the tile's air at <c>outside.spaced_half_life</c> and the rest fade as in vacuum. Nothing fades while reagent
+/// weather falls on the area.
 /// </summary>
 public static class UrcOutside
 {
-    public enum Exposure { None, Vacuum, Outdoors }
+    public enum Exposure { None, Vacuum, Spaced, Outdoors }
 
     private static datum_urc_outside Controller => World.Current.GetExtension(static _ => Dm.@new<datum_urc_outside>());
 
@@ -32,15 +34,20 @@ public static class UrcOutside
     /// <summary>The watched holders' count.</summary>
     public static int Watched => Controller.Count;
 
-    /// <summary>How <paramref name="tile"/> fades: a solid floor with no reagent weather over it, at or below the vacuum threshold, or outdoors.</summary>
+    /// <summary>How <paramref name="tile"/> fades: a solid floor with no reagent weather over it, spaced in a station area, at or below the vacuum threshold elsewhere, or outdoors.</summary>
     public static Exposure Fades(turf tile)
     {
         if (tile is not turf_open floor || isgroundlessturf(floor) || get_area(floor) is not area here || IsRainingOn(here))
             return Exposure.None;
+        if (IsSpacedStation(floor))
+            return Exposure.Spaced;
         if (Pressure(floor) <= UrcTunables.OutsideVacuumKpa.Value)
             return Exposure.Vacuum;
         return Dm.truthy(here.outdoors) ? Exposure.Outdoors : Exposure.None;
     }
+
+    /// <summary>A station area's floor at or below <c>outside.vacuum_kpa</c>: what leaves it as gas goes into its air, which a breach carries off.</summary>
+    public static bool IsSpacedStation(turf_open floor) => Pressure(floor) <= UrcTunables.OutsideVacuumKpa.Value && get_area(floor) is area_station;
 
     /// <summary>Whether a weather with a reagent is past its start-up and before its end over <paramref name="where"/>.</summary>
     public static bool IsRainingOn(area where)
@@ -49,11 +56,11 @@ public static class UrcOutside
 
     public static float Pressure(turf_open floor) => floor.air is datum_gas_mixture air ? Dm.num(air.return_pressure()) : 0;
 
-    /// <summary>The share of what boils or dries on <paramref name="floor"/> that becomes gas: its pressure's share of <c>outside.vacuum_kpa</c>, at most 1.</summary>
+    /// <summary>The share of what boils or dries on <paramref name="floor"/> that becomes gas: its pressure's share of <c>outside.vacuum_kpa</c>, at most 1; all of it on a spaced station floor.</summary>
     public static float GasShare(turf_open floor)
     {
         float pressure = Pressure(floor), vacuum = UrcTunables.OutsideVacuumKpa.Value;
-        return pressure >= vacuum ? 1 : pressure / vacuum;
+        return pressure >= vacuum || IsSpacedStation(floor) ? 1 : pressure / vacuum;
     }
 
     /// <summary>The gas <paramref name="reagent"/> leaves a floor as: its boil rule's, or tg's own gas reagents' at 1/20 mol a unit; null for none.</summary>
@@ -81,20 +88,22 @@ public static class UrcOutside
         if (QDELETED(decal) || decal.loc is not turf_open floor)
             return;
         var exposure = Fades(floor);
-        float halfLife = exposure switch
+        if (exposure == Exposure.None)
+            return;
+        float Share(float halfLife) => halfLife > 0 ? 1 - (float)Math.Pow(0.5, seconds / halfLife) : 0;
+        // The share that vanishes (all reagents in vacuum; on a spaced station floor those that form no gas) and the share that leaves into the air.
+        float vanish = exposure == Exposure.Outdoors ? 0 : Share(UrcTunables.OutsideFadeHalfLife.Value);
+        float toAir = Share(exposure switch
         {
-            Exposure.Vacuum => UrcTunables.OutsideFadeHalfLife.Value,
+            Exposure.Spaced => UrcTunables.OutsideSpacedHalfLife.Value,
             Exposure.Outdoors => UrcTunables.OutsidePlanetHalfLife.Value,
             _ => 0,
-        };
-        if (halfLife <= 0)
-            return;
-        float share = 1 - (float)Math.Pow(0.5, seconds / halfLife);
+        });
         if (decal is obj_effect_decal_cleanable_blood splatter)
         {
-            // Blood forms no gas: it fades only in vacuum.
-            if (exposure == Exposure.Vacuum)
-                await FadeSplatter(splatter, share);
+            // Blood forms no gas: it fades only in vacuum, a spaced station floor's included.
+            if (vanish > 0)
+                await FadeSplatter(splatter, vanish);
             return;
         }
         if (decal.reagents is not datum_reagents holder || holder.total_volume <= 0)
@@ -102,14 +111,18 @@ public static class UrcOutside
         float temperature = holder.chem_temp;
         foreach (var reagent in Dm.each_cast<datum_reagent>(holder.reagent_list).ToArray())
         {
-            float units = Dm.num(reagent.volume), gone = units * share;
+            var gasOf = GasOf(reagent);
+            bool toGas = exposure != Exposure.Vacuum && (reagent is datum_reagent_water_salt || gasOf != null);
+            float share = toGas ? toAir : vanish, units = Dm.num(reagent.volume), gone = units * share;
+            if (share <= 0)
+                continue;
             if (units - gone < CHEMICAL_VOLUME_ROUNDING)
                 gone = units;
-            if (exposure == Exposure.Vacuum)
+            if (!toGas)
                 await holder.remove_reagent(reagent.type, gone);
             else if (reagent is datum_reagent_water_salt)
                 await FloorPuddle.SplitBrine(holder, gone, floor, temperature); // its water as vapor, half its units left as salt (DV841)
-            else if (GasOf(reagent) is var (gas, molesPerUnit))
+            else if (gasOf is var (gas, molesPerUnit))
             {
                 await holder.remove_reagent(reagent.type, gone);
                 floor.atmos_spawn_air(Dm.text("[]=[];[]", gas, gone * molesPerUnit, TURF_TEMPERATURE(temperature)));
