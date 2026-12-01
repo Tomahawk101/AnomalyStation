@@ -50,12 +50,12 @@ public class PuddleDrinkGameplayTests
         Assert.True(b.Player.Session.Click(click, ClickButton.Left, ClickModifiers.None));
         w.Run(Second); // one second in: still kneeling
         using (w.World.Enter())
-            Assert.Equal(20, Holder(puddle).total_volume, 1);
+            Assert.Equal(20 - obj_effect_decal_cleanable_mixed_spill.Touch, Holder(puddle).total_volume, 1); // DV833: the hand touches the puddle first
         Assert.Contains(chat, line => line.Contains("You kneel down to drink from", StringComparison.Ordinal));
         w.Run(2 * Second);
         using (w.World.Enter())
         {
-            Assert.Equal(20 - FloorPuddle.Gulp, Holder(puddle).total_volume, 1);
+            Assert.Equal(20 - obj_effect_decal_cleanable_mixed_spill.Touch - FloorPuddle.Gulp, Holder(puddle).total_volume, 1); // DV833: the touch, then the gulp
             Assert.True(Swallowed(b.Me) > 0, "the gulp went into the drinker");
         }
         Assert.Contains(chat, line => line.Contains("You swallow a gulp of", StringComparison.Ordinal));
@@ -67,7 +67,7 @@ public class PuddleDrinkGameplayTests
             Waiting.NoSleep(b.Me.forceMove(locate(10, 11, 1)));
         w.Run(3 * Second);
         using (w.World.Enter())
-            Assert.Equal(20 - FloorPuddle.Gulp, Holder(puddle).total_volume, 1);
+            Assert.Equal(20 - 2 * obj_effect_decal_cleanable_mixed_spill.Touch - FloorPuddle.Gulp, Holder(puddle).total_volume, 1); // DV833: the second click's touch; no gulp
         Assert.Equal(0, w.World.RuntimeErrorCount);
     }
 
@@ -91,7 +91,7 @@ public class PuddleDrinkGameplayTests
         Assert.True(b.Player.Session.Click(new ClickTarget(TargetKind.Entity, puddle.dm_id, 0, 0, 0, 16, 16), ClickButton.Left, ClickModifiers.None));
         w.Run(3 * Second);
         using (w.World.Enter())
-            Assert.Equal(20, Holder(puddle).total_volume, 1);
+            Assert.Equal(20 - obj_effect_decal_cleanable_mixed_spill.Touch, Holder(puddle).total_volume, 1); // DV833: the hand touches before the mask refuses
         Assert.Contains(chat, line => line.Contains("You have to remove your mask first!", StringComparison.Ordinal));
         Assert.Equal(0, w.World.RuntimeErrorCount);
     }
