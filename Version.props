@@ -12,7 +12,7 @@
     and until it does Anomaly.Protocol builds with warning ANOMVER01. tools/release.sh writes both numbers.
   -->
   <PropertyGroup>
-    <Version>1.19.0-pre-alpha.storeys</Version>
+    <Version>1.19.0-pre-alpha.urc.1</Version>
     <AnomalyProtocolVersion>102</AnomalyProtocolVersion>
   </PropertyGroup>
 
