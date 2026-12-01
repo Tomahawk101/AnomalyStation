@@ -190,6 +190,8 @@ public class PuddleBoilGameplayTests
         float vapour;
         using (c.World.World.Enter())
         {
+            // DV819 would light the neat vodka the boil leaves; this test is about the boil, so the vodka is kept from lighting
+            Assert.True(UrcTunables.Set(c.World.World, UrcTunables.BurnAlcoholThreshold, 100));
             glass = Dm.@new<obj_item_reagent_containers_cup_glass_drinkingglass>(Assert.IsAssignableFrom<turf_open_floor>(locate(148, 107, 1)));
             Waiting.NoSleep(Holder(glass).add_reagent(typeof(datum_reagent_water), 15));
             Waiting.NoSleep(Holder(glass).add_reagent(typeof(datum_reagent_consumable_ethanol_vodka), 15));
