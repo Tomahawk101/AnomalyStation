@@ -44,6 +44,24 @@ public class ProtoStoreysMapTests
             Assert.Same(At(4, 4, 1), GET_TURF_BELOW(GET_TURF_ABOVE(At(4, 4, 1)) as turf)); // the levels are one stack
             Assert.NotEmpty(Dm.each<obj_structure_window_reinforced_fulltile>(At(9, 30, 2)));
             Assert.NotEmpty(Dm.each<obj_structure_flora_tree_pine>(At(21, 25, 1)));
+
+            // every flight tile has open space above it; every flight's head has a floor beyond it on the level above (the off tile)
+            int pieces = 0, heads = 0;
+            for (int z = 1; z <= 2; z++)
+                for (int y = 1; y <= 30; y++)
+                    for (int x = 1; x <= 40; x++)
+                        foreach (obj_structure_stairs stairs in Dm.each<obj_structure_stairs>(At(x, y, z)))
+                        {
+                            pieces++;
+                            Assert.True(GET_TURF_ABOVE(At(x, y, z)) is turf_open_openspace, $"no open space over the piece at {x},{y},{z}");
+                            if (!Dm.truthy(stairs.isTerminator()))
+                                continue;
+                            heads++;
+                            (int ax, int ay) = FlightChain.Step(x, y, (int)Dm.num(stairs.dir));
+                            Assert.True(At(ax, ay, z + 1) is turf_open_floor, $"no floor beyond the head at {x},{y},{z}");
+                        }
+            Assert.Equal(46, pieces); // the gallery's 27 slopes and 11 landings, the tower's 6, S11's 2
+            Assert.Equal(14, heads); // S1 to S10 (S2 two wide), the tower's two and S11
         }
     }
 }

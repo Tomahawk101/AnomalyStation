@@ -397,6 +397,94 @@ public class MultiZGameplayTests
         throw new InvalidOperationException("maps/map_jsons/multiz_debug.json not found");
     }
 
+    private static string ProtoMaps()
+    {
+        for (string dir = AppContext.BaseDirectory; dir != null; dir = Path.GetDirectoryName(dir))
+        {
+            string candidate = Path.Combine(dir, "maps");
+            if (File.Exists(Path.Combine(candidate, "map_jsons", "proto_storeys.json"))) return candidate;
+        }
+        throw new InvalidOperationException("maps/map_jsons/proto_storeys.json not found");
+    }
+
+    // DV822, DV823 (storey prototype): on the test map under storey A, stair S2 (slope, landing, slope, two wide) from its on tile (7, 6, 1) to its
+    // off tile (7, 10, 2) and back down, by the movement keys: no misprediction, and the drawn height (the client's flight, StairFlight) never jumps
+    [Fact]
+    public void OnTheStoreyMapAWalkerClimbsSlopeLandingSlopeAndComesBackDown()
+    {
+        var config = new ServerConfig { Seed = 7, Console = false, StatusEveryTicks = 100000, Map = "proto_storeys", MapsFolder = ProtoMaps(), Storey = "A", WallHeight = 2.25f, LevelSpacing = 3f };
+        using var w = new RealHeadlessWorld(new LoopbackOptions { Seed = 5, TimeoutSteps = 400 }, config, strict: false);
+        Assert.Equal((2250, 3000), (w.Replicator.ReadMapGrid().WallHeightMillimetres, w.Replicator.ReadMapGrid().LevelSpacingMillimetres));
+        RealHeadlessWorld.Player p = w.Join("Climber");
+        ReplicaWorld replica = p.Client.Replica;
+        mob own = w.World.Objects.TryGet(p.Client.OwnEntity, out object o) ? o as mob : null;
+        Assert.True(own is mob_living_carbon_human);
+        int ox = 0, oy = 0, oz = 0;
+        using (w.World.Enter())
+        {
+            // the map's (1, 1, 1): the shell's south-west wall on the first station level, wherever the loader put it
+            oz = (int)Dm.num(((DmList)GlobalProcs.SSmapping.levels_by_trait(Defines.ZTRAIT_STATION))[1]) - 1;
+            turf corner = null;
+            for (int y = 1; corner == null && y <= Dm.num(Dm.world.maxy); y++)
+                for (int x = 1; corner == null && x <= Dm.num(Dm.world.maxx); x++)
+                    if (locate(x, y, oz + 1) is turf_closed_wall wall)
+                        corner = wall;
+            (ox, oy) = ((int)Dm.num(corner.x) - 1, (int)Dm.num(corner.y) - 1);
+            Waiting.NoSleep(own.forceMove(locate(ox + 7, oy + 6, oz + 1)));
+        }
+        // the client draws what stands on a flight up it, as the map renderer does (MapRenderer.TryRampOn)
+        (StairPiece, byte) PieceAt(int x, int y, int z)
+        {
+            foreach (ReplicaEntity e in replica.Entities)
+                if (e.State.X == x && e.State.Y == y && e.State.Z == z && e.TypePath.StartsWith("/obj/structure/stairs", StringComparison.Ordinal))
+                    return (e.TypePath.StartsWith("/obj/structure/stairs/landing", StringComparison.Ordinal) ? StairPiece.Flat : StairPiece.Slope, e.State.Dir);
+            return (StairPiece.None, 0);
+        }
+        p.Session.Poses.RampOn = (float x, float y, int z, out float h) =>
+            StairFlight.TryHeight(x, y, (int)MathF.Round(x), (int)MathF.Round(y), TileSpace.LevelHeight, (px, py) => PieceAt(px, py, z), out h);
+        w.Run(60);
+        Assert.True(replica.TryGet(p.Client.OwnEntity, out ReplicaEntity drawnOwn));
+        // the own eye stands on its pose's level, eased (DV371), and the flight's height under it (GameScene's standHeight)
+        double Drawn() => p.Session.Poses.TryGetPose(drawnOwn, out RenderPose pose)
+            ? pose.Z + (pose.Rise + (p.Session.Poses.RampOn(pose.X, pose.Y, pose.Z, out float ramp) ? ramp : 0f)) / TileSpace.LevelHeight : double.NaN;
+        long Misses() => p.Counters.Corrections + p.Counters.Snaps + p.Counters.Mismatches;
+        long before = Misses();
+        var seen = new List<string>();
+        double last = Drawn(), highest = last;
+        void Walk(double yaw, Func<MotionState, bool> done)
+        {
+            p.Yaw = yaw;
+            p.Keys = MoveKeys.Forward;
+            for (int i = 0; i < 160 && !done(w.ServerState(p)); i++)
+            {
+                w.Run(1);
+                MotionState s = w.ServerState(p);
+                double h = Drawn();
+                string at = p.Session.Poses.TryGetPose(drawnOwn, out RenderPose rp) && p.Session.Poses.RampOn(rp.X, rp.Y, rp.Z, out float ramp)
+                    ? $" at {rp.X - ox:0.00},{rp.Y - oy:0.00} ramp {ramp:0.00}" : "";
+                seen.Add($"{s.TileX - ox},{s.TileY - oy},{s.Z - oz} h{h - oz:0.00} m{Misses() - before}{at}");
+                Assert.True(Math.Abs(h - last) < 0.2, "the drawn height jumps from " + last + " to " + h + ": " + string.Join(" | ", seen));
+                (last, highest) = (h, Math.Max(highest, h));
+            }
+            p.Keys = MoveKeys.None;
+            w.Run(20);
+        }
+
+        Walk(0, s => s.Z == oz + 2 && s.TileY == oy + 10); // north, up the flight to the off tile
+        MotionState server = w.ServerState(p);
+        Assert.True((server.TileY - oy, server.Z - oz) == (10, 2), string.Join(" | ", seen));
+        Assert.Equal((server.X, server.Y, server.Z), (p.Session.Prediction.Predicted.X, p.Session.Prediction.Predicted.Y, p.Session.Prediction.Predicted.Z));
+        Assert.True(before == Misses(), string.Join(" | ", seen));
+
+        Walk(Math.PI, s => s.Z == oz + 1 && s.TileY == oy + 6); // south, off the floor onto the open space over the head and down the flight
+        server = w.ServerState(p);
+        Assert.True((server.TileY - oy, server.Z - oz) == (6, 1), string.Join(" | ", seen));
+        Assert.Equal((server.X, server.Y, server.Z), (p.Session.Prediction.Predicted.X, p.Session.Prediction.Predicted.Y, p.Session.Prediction.Predicted.Z));
+        Assert.True(before == Misses(), string.Join(" | ", seen));
+        using (w.World.Enter())
+            Assert.Equal(0f, Dm.num(((mob_living)own).get_brute_loss()));
+    }
+
     // the owner (2026-11-10) on tg's debug map: its south stairs at (21, 16, 1) and north stairs at (23, 16, 2), each a lone stair in a room
     [Theory]
     [InlineData(21, 18, 6, Math.PI, 0.5f, 1)] // a railing on the edge the stairs go up by: the climb is a press there
