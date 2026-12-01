@@ -67,7 +67,7 @@ public enum CommandKind : byte
 /// <param name="RadialElement">Version 15: the picked element (0 the centre).</param>
 /// <param name="UiWindow">Version 16: the tgui window (pool index) of a <see cref="ActionKind.UiAct"/> or <see cref="ActionKind.UiClose"/>; 0 otherwise (the act's action is the text).</param>
 /// <param name="UiParams">Version 16: a <see cref="ActionKind.UiAct"/>'s params as JSON, null for none.</param>
-/// <param name="OverKind">Version 17: what a <see cref="ActionKind.Drop"/> was released over (the dragged thing is <paramref name="Target"/> by <paramref name="TargetKind"/>).</param>
+/// <param name="OverKind">Version 17: what a <see cref="ActionKind.Drop"/> was released over (the dragged thing is <paramref name="Target"/> by <paramref name="TargetKind"/>); version 102 (DV832): a click's Behind, what lies behind the floor puddle it hit.</param>
 /// <param name="OverTarget">Version 17: the id of an entity or screen <paramref name="OverKind"/>.</param>
 /// <param name="OverX">Version 17: a turf <paramref name="OverKind"/>'s x.</param>
 /// <param name="OverY">Version 17: a turf <paramref name="OverKind"/>'s y.</param>

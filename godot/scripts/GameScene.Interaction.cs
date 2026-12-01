@@ -716,8 +716,14 @@ public partial class GameScene
         // DV30: a click on a mob's picture aims at the body part under the crosshair (the server selects it as tg's zone_selected)
         if (target.Kind == TargetKind.Entity && target.IconX != 0)
             aimed = target with { Aim = _entities.AimZoneAt(target.Id, target.IconX, target.IconY, target.Picture) };
+        // DV832 (version 102): a click on a floor puddle under the crosshair also names what this frame's ray meets past it (a cable, a pipe, the
+        // floor); the server gives the click to that when the held tool is one the puddle has no use for
+        ClickTarget behind = default;
+        if (target.Kind == TargetKind.Entity && _hit.Kind == TargetKind.Entity && _hit.Id == target.Id && _throwRay is PickRay crosshair
+            && _feed.Replica?.TryGet(target.Id, out ReplicaEntity puddle) == true && ClickBehind.IsPuddle(puddle.TypePath))
+            behind = ClickTarget.Of(_picker.PickBehind(crosshair with { MaxMetres = _hit.Distance + PickGrid.Tile }, _throwExclude, target.Id));
         // version 34 (DV94): a click on the world carries the camera's aim (a gun's shot flies along the crosshair)
-        bool sent = _session.Click(aimed, button, modifiers, target.Kind is TargetKind.Entity or TargetKind.Turf or TargetKind.Ceiling ? aim ?? _aim : null);
+        bool sent = _session.Click(aimed, button, modifiers, target.Kind is TargetKind.Entity or TargetKind.Turf or TargetKind.Ceiling ? aim ?? _aim : null, behind);
         if (sent)
         {
             // slice 4C-2: tg's way of opening the container already open as the other container shows it again: the Tab inventory turns on

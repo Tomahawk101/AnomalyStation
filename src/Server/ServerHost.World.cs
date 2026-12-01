@@ -673,7 +673,9 @@ public sealed partial class ServerHost
                 Waiting.Detach(CeilingSystem.Of(World).Interact(builder, ceilingCell));
             return;
         }
-        _clients.Click(s.Client, target, clickParams);
+        // version 102 (DV832): what the client's pick found behind a floor puddle, validated as the target is; a forged or stale one is none
+        atom behind = TryResolveTarget(s, command.OverKind, command.OverTarget, command.OverX, command.OverY, command.OverZ, out atom over) ? over : null;
+        _clients.Click(s.Client, target, clickParams, behind);
     }
 
     // DEVIATION(DV696): a click or a hover named as a screen target on an item the sender's own carried storages show now (CarriedStorages.ShowsItem:

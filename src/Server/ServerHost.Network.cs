@@ -396,7 +396,8 @@ public sealed partial class ServerHost
         if (!clicked && !mouse && action.Aim.HasValue) { why = "an aim on an action that is not a click or a mouse action"; return false; }
         if (action.Aim is ShotAim aim && !aim.InRange) { why = "an aim out of range"; return false; }
         if (!clicked && action.Kind != ActionKind.Hover && action.AimZone != AimZone.None) { why = "an aim zone on an action that is not a click or a hover"; return false; }
-        if (!dropped && (action.OverKind != TargetKind.None || action.OverTarget != 0 || action.OverX != 0 || action.OverY != 0 || action.OverZ != 0 || action.DragTime != 0)) { why = "a drop's fields on another action"; return false; }
+        bool behind = action.Kind == ActionKind.Click && action.OverKind != TargetKind.None; // version 102 (DV832): a click's Behind, checked below
+        if (!dropped && (!behind && (action.OverKind != TargetKind.None || action.OverTarget != 0 || action.OverX != 0 || action.OverY != 0 || action.OverZ != 0) || action.DragTime != 0)) { why = "a drop's fields on another action"; return false; }
         if (!keyed && (action.Keybinding != KeybindingCode.None || action.KeyUp)) { why = "a keybinding on an action that is not one"; return false; }
         if (action.Kind is not (ActionKind.DevCommand or ActionKind.Topic or ActionKind.Say or ActionKind.Emote or ActionKind.Verb or ActionKind.PopupClose or ActionKind.ContextPick) && action.Text != null) { why = "text on an action that has none"; return false; }
         if (action.Kind != ActionKind.Say && (action.SayType != null || action.SayChannel != null || action.SayVisible)) { why = "a say's fields on another action"; return false; }
@@ -471,6 +472,7 @@ public sealed partial class ServerHost
                 if (action.Button is not (ClickButton.Left or ClickButton.Right or ClickButton.Middle)) { why = "a click without a button"; return false; }
                 if ((action.Modifiers & ~ClickModifiers.All) != 0) { why = "unknown click modifiers"; return false; }
                 if (action.IconX > Limits.MaxIconPixel || action.IconY > Limits.MaxIconPixel) { why = "an icon pixel over " + Limits.MaxIconPixel; return false; }
+                if (behind && (action.OverKind is not (TargetKind.Entity or TargetKind.Turf) || !ValidTarget(action.OverKind, action.OverTarget, action.OverX, action.OverY, action.OverZ, out why))) { why ??= "a click's behind that is not an entity or a turf"; return false; }
                 return true;
             case ActionKind.MouseDown: // version 34: a target or none, a button, modifiers, an icon pixel, an aim
             case ActionKind.MouseDrag:

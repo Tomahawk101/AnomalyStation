@@ -225,7 +225,8 @@ public static class ProtocolVersion
     /// Version 101, also (DV703): the own motion parameters' handhold flags byte has bit 8, Turn around's ask to turn the own view
     /// (<c>MotionParams.TurnSeq</c>, <c>TurnYaw</c>), a number and a compass yaw after the pulled world id; the radial's Turn around (a
     /// ContextPick) on a standing body.
-    public const ushort Current = 101;
+    /// Version 102 (DV832): a click may end with what lies behind the floor puddle it hit (the Over target fields), so a tool the puddle does not use acts there.
+    public const ushort Current = 102;
 
     /// <summary>The length of <see cref="Magic"/>.</summary>
     public const int MagicLength = 4;

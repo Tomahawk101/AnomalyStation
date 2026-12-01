@@ -23,14 +23,20 @@ public static partial class ClientSeam
     /// <c>UnarmedAttack</c> (a right click with an empty hand on a mob is the shove: <c>disarm</c>). <paramref name="params"/>
     /// is <see cref="ClickParams(string, bool, bool, bool)"/>' text. With <c>usr</c> the client's mob; the location is the target's turf and the
     /// control BYOND's map control (tg's <c>SKIN_MAPWINDOW_MAP</c>, <c>"map_screen.map"</c> in this snapshot). Detached, as BYOND starts a verb.
+    /// Version 102 (DV832): <paramref name="behind"/> is what the client's pick found behind a floor puddle it clicked, or null.
     /// </summary>
-    public static void Click(client player, atom target, string @params)
+    public static void Click(client player, atom target, string @params, atom behind = null)
     {
         ArgumentNullException.ThrowIfNull(player);
         if (!player.dm_connected || player.gc_destroyed != null)
             return;
         if (target == null || target.gc_destroyed != null)
             return; // BYOND sends no click for an object that is gone
+        // DEVIATION(DV832): a tool the floor puddle does not use acts on what lies under it: behind (the client's pick past the puddle, protocol
+        // version 102) when it is on the puddle's tile, else the puddle's floor
+        if (target is obj_effect_decal_cleanable_mixed_spill puddle && player.mob is mob_living user && user.get_active_held_item() is obj_item tool
+            && !PuddleClicks.Takes(user, tool, Dm.params2list(@params)))
+            target = behind != null && behind.gc_destroyed == null && (behind == puddle.loc || behind.loc == puddle.loc) ? behind : puddle.loc;
         World world = World.Current;
         object caller_usr = world.usr;
         try
