@@ -34,8 +34,7 @@ public partial class obj_item_reagent_containers_cup
             RegisterSignal(holder, COMSIG_REAGENTS_TEMP_CHANGE, nameof(on_boil_temp_change));
     }
 
-    // DEVIATION(DV810): open drinkware and open vessels boil off as tg's plasma boils (toxin_reagents.dm:130); tg's own
-    // SEALED_CONTAINER flag and is_open_container keep a capped or unopened one shut.
+    // DEVIATION(DV810): open drinkware and vessels boil off as tg's plasma does (toxin_reagents.dm:130); capped or unopened ones stay shut.
     [SignalHandler]
     public void on_boil_temp_change(datum_reagents _holder = null, object old_temp = null)
     {

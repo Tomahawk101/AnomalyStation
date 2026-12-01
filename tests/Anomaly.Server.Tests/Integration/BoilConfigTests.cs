@@ -13,7 +13,8 @@ namespace Anomaly.Server.Tests.Integration;
 
 /// <summary>
 /// DV810, DV811 through a real server: the config file's BOIL_RULE lines replace the built-in boil table, so a lit welder's
-/// first use boils a water puddle the built-in 100 C would keep, and hydrogen, no longer listed, stays on the floor; a recorded
+/// first use boils a water puddle the built-in 100 C would keep, and hydrogen, no longer listed, stays on the floor; a BOIL_VESSEL
+/// line makes a beaker boil and a drinking glass keep its water; a recorded
 /// round carries its table, and its replay boils by it and ends with the same hash.
 /// </summary>
 public class BoilConfigTests
@@ -26,13 +27,15 @@ public class BoilConfigTests
 
     private const string LowWaterRule = "BOIL_RULE /datum/reagent/water water_vapor 0.05 330\n";
 
-    private static IReadOnlyList<BoilRule> Rules(string file)
+    private static ServerConfig Parsed(string file)
     {
         ServerConfig parsed = ServerConfig.Parse(["--ticks", "1"], path => path == ServerConfig.DefaultConfigFile ? file : null, out string error);
         Assert.Null(error);
         Assert.Empty(parsed.Warnings);
-        return parsed.BoilRules;
+        return parsed;
     }
+
+    private static IReadOnlyList<BoilRule> Rules(string file) => Parsed(file).BoilRules;
 
     private static datum_reagents Holder(atom a) => (datum_reagents)a.reagents;
 
@@ -90,6 +93,56 @@ public class BoilConfigTests
             Assert.Equal(0, Amount(puddle, typeof(datum_reagent_water)), 4);
             Assert.Equal(10, Amount(puddle, typeof(datum_reagent_hydrogen)), 0.01f);
             Assert.Equal(vapour + water / 20, Gas(typeof(datum_gas_water_vapor)), 0.01f);
+        }
+        Assert.Equal(0, w.World.RuntimeErrorCount);
+    }
+
+    [Fact]
+    public void A_config_vessel_line_changes_which_cups_boil()
+    {
+        var config = new ServerConfig { Seed = 7, RoomWidth = 24, RoomHeight = 24, Console = false, StatusEveryTicks = 100000, MoveSpeedScale = 1f, BoilVessels = Parsed("BOIL_VESSEL /obj/item/reagent_containers/cup/beaker\n").BoilVessels };
+        var b = FloorPuddleGameplayTests.Bench.Start(815, config: config);
+        using var w = b.World;
+        obj_item_reagent_containers_cup_beaker beaker;
+        obj_item_reagent_containers_cup_glass_drinkingglass glass;
+        using (w.World.Enter())
+        {
+            Assert.Equal([typeof(obj_item_reagent_containers_cup_beaker)], BoilTable.Of(w.World).Vessels);
+            beaker = Dm.@new<obj_item_reagent_containers_cup_beaker>(b.Floor);
+            glass = Dm.@new<obj_item_reagent_containers_cup_glass_drinkingglass>(b.Floor);
+            Waiting.NoSleep(Holder(beaker).add_reagent(typeof(datum_reagent_water), 30));
+            Waiting.NoSleep(Holder(glass).add_reagent(typeof(datum_reagent_water), 30));
+            b.Me.set_combat_mode(Dm.FALSE);
+        }
+        var welder = b.Hold(loc => Dm.@new<obj_item_weldingtool>(loc));
+        w.Run(Second);
+        b.Player.Session.Keybinding(KeybindingCode.ActivateInhand);
+        w.Run(Second);
+        float vapour;
+        using (w.World.Enter())
+        {
+            Assert.True(Dm.truthy(welder.get_temperature()), "the welder is lit");
+            vapour = Gas(typeof(datum_gas_water_vapor));
+        }
+        // Three uses each take 30 u of water to about 370, 438 and 505 K.
+        for (int use = 1; use <= 3; use++)
+            foreach (atom cup in new atom[] { beaker, glass })
+            {
+                Assert.True(b.Player.Session.Click(new ClickTarget(TargetKind.Entity, cup.dm_id, 0, 0, 0, 16, 16), ClickButton.Left, ClickModifiers.None));
+                w.Run(Second);
+            }
+        using (w.World.Enter())
+        {
+            // Part of the steam condenses back on the floors (DV808), so the beaker's 30 u is the vapour gained plus those puddles.
+            float condensed = 0;
+            for (int x = 8; x <= 14; x++)
+                for (int y = 7; y <= 13; y++)
+                    condensed += Amount(FloorPuddle.On(locate(x, y, 1)), typeof(datum_reagent_water));
+            _output.WriteLine($"beaker {Holder(beaker).chem_temp} K, {Amount(beaker, typeof(datum_reagent_water))} u; glass {Holder(glass).chem_temp} K, {Amount(glass, typeof(datum_reagent_water))} u; vapour {vapour} -> {Gas(typeof(datum_gas_water_vapor))} mol; condensed {condensed} u");
+            Assert.Equal(0, Amount(beaker, typeof(datum_reagent_water)), 0.1f);
+            Assert.True(Holder(glass).chem_temp > WATER_BOILING_POINT, $"the glass is at {Holder(glass).chem_temp} K");
+            Assert.Equal(30, Amount(glass, typeof(datum_reagent_water)), 0.1f);
+            Assert.Equal(30, (Gas(typeof(datum_gas_water_vapor)) - vapour) * 20 + condensed, 0.5f);
         }
         Assert.Equal(0, w.World.RuntimeErrorCount);
     }

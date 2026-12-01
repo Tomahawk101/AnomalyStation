@@ -48,13 +48,13 @@ public static class FloorPuddle
     /// DV810: every rule of the world's <see cref="BoilTable"/> whose temperature <paramref name="holder"/> has reached leaves it at once, in
     /// the shape of tg's plasma boil (toxin_reagents.dm:130-140): its gas at the liquid's temperature joins the air of
     /// <paramref name="from"/>'s tile, then the reagent is deleted. A floor-only rule leaves only when <paramref name="onFloor"/>.
-    /// With no open tile with air, nothing happens.
+    /// With no open tile with air, nothing happens. <paramref name="thresholdsOnly"/> skips the rules that leave at any temperature.
     /// </summary>
-    public static void Boil(datum_reagents holder, atom from, bool onFloor)
+    public static void Boil(datum_reagents holder, atom from, bool onFloor, bool thresholdsOnly = false)
     {
         foreach (var (reagent, gas, molesPerUnit, boils, floorOnly) in BoilTable.Current.Rules)
         {
-            if (holder.chem_temp < boils || floorOnly && !onFloor)
+            if ((boils is { } kelvin ? holder.chem_temp < kelvin : thresholdsOnly) || floorOnly && !onFloor)
                 continue;
             float units = Dm.num(holder.get_reagent_amount(reagent));
             if (units <= 0 || get_turf(from) is not turf_open { air: datum_gas_mixture } floor)
@@ -370,7 +370,8 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
             return null;
         var pool = (datum_reagents)reagents;
         // DEVIATION(DV810): a puddle made hot without a temperature signal boils here, before any of its water dries.
-        FloorPuddle.Boil(pool, this, onFloor: true);
+        // The rules for any temperature are skipped: every holder change already boils them in update_puddle.
+        FloorPuddle.Boil(pool, this, onFloor: true, thresholdsOnly: true);
         float water = Dm.num(pool.get_reagent_amount(typeof(datum_reagent_water)));
         if (water > 0)
         {
