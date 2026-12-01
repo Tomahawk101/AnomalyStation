@@ -23,6 +23,7 @@ public partial class obj_item_reagent_containers_cup : obj_item_reagent_containe
         object dot = base.Initialize(mapload, __extra);
         if (Dm.truthy(heatable))
             Waiting.NoSleep(AddElement(typeof(datum_element_reagents_item_heatable)));
+        dm_watch_boil(); // DEVIATION(DV810): open drinkware and open vessels boil their water off at 100 C; a heating vessel does not.
         register_context();
         return dot;
     }

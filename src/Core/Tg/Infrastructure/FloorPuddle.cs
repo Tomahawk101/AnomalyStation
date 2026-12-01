@@ -45,6 +45,36 @@ public static class FloorPuddle
     public const float UnitsPerMole = 20;
 
     /// <summary>
+    /// DV810: the liquids that leave a floor puddle or an open drink or vessel (<see cref="DrinkContainers.BoilsOpen"/>) as gas,
+    /// one row each: the reagent (its own type, not its subtypes), the gas it becomes, the moles of gas a unit makes, and the
+    /// temperature at or above which all of it leaves at once.
+    /// tg's own gas reagents (<see cref="FormsGas"/>) and liquid plasma keep tg's rules and are not listed.
+    /// </summary>
+    public static readonly (Type Reagent, string Gas, float MolesPerUnit, float Boils)[] BoilsOff =
+    [
+        (typeof(datum_reagent_water), GAS_WATER_VAPOR, 1 / UnitsPerMole, WATER_BOILING_POINT),
+    ];
+
+    /// <summary>
+    /// DV810: every row of <see cref="BoilsOff"/> whose temperature <paramref name="holder"/> has reached leaves it at once, in
+    /// the shape of tg's plasma boil (toxin_reagents.dm:130-140): its gas at the liquid's temperature joins the air of
+    /// <paramref name="from"/>'s tile, then the reagent is deleted. With no open tile with air, nothing happens.
+    /// </summary>
+    public static void Boil(datum_reagents holder, atom from)
+    {
+        foreach (var (reagent, gas, molesPerUnit, boils) in BoilsOff)
+        {
+            if (holder.chem_temp < boils)
+                continue;
+            float units = Dm.num(holder.get_reagent_amount(reagent));
+            if (units <= 0 || get_turf(from) is not turf_open { air: datum_gas_mixture } floor)
+                continue;
+            floor.atmos_spawn_air(Dm.text("[]=[];[]", gas, units * molesPerUnit, TURF_TEMPERATURE(holder.chem_temp)));
+            Waiting.NoSleep(holder.del_reagent(reagent));
+        }
+    }
+
+    /// <summary>
     /// DV808: lands water vapor that condenses on <paramref name="tile"/> as water in its floor puddle, made if there is none,
     /// at the air's <paramref name="temperature"/>: as much of <paramref name="moles"/> as the puddle has room for. Returns the
     /// moles that condensed; off a solid floor, all of <paramref name="moles"/>, so the vapor goes as in tg.
@@ -57,8 +87,10 @@ public static class FloorPuddle
         if (units <= 0)
             return 0;
         var puddle = On(floor) ?? Dm.@new<obj_effect_decal_cleanable_mixed_spill>(floor);
-        await ((datum_reagents)puddle.reagents).add_reagent(typeof(datum_reagent_water), units, reagtemp: temperature);
-        return units / UnitsPerMole;
+        var pool = (datum_reagents)puddle.reagents;
+        float before = pool.total_volume;
+        await pool.add_reagent(typeof(datum_reagent_water), units, reagtemp: temperature);
+        return (pool.total_volume - before) / UnitsPerMole;
     }
 
     /// <summary>DV808: whether vapor can condense on <paramref name="tile"/>: anywhere but a solid floor whose puddle is full.</summary>
@@ -297,6 +329,8 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         // DEVIATION(DV807): a hot held item heats the puddle's liquid as it heats a cup's (_cup.dm:46, reagents_item_heatable.dm:14).
         Waiting.NoSleep(AddElement(typeof(datum_element_reagents_item_heatable)));
         RegisterSignal((datum)reagents, COMSIG_REAGENTS_HOLDER_UPDATED, nameof(on_puddle_changed));
+        // DEVIATION(DV810): water boils off a puddle at 100 C, as tg's plasma boils off on its holder's temperature signal.
+        RegisterSignal((datum)reagents, COMSIG_REAGENTS_TEMP_CHANGE, nameof(on_puddle_temp_change));
         START_PROCESSING(SSobj, this);
         if (loc is turf floor)
             RegisterSignal(floor, COMSIG_ATOM_ENTERED, nameof(on_entered));
@@ -343,6 +377,8 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         if (loc is not turf_open { air: datum_gas_mixture air } floor)
             return null;
         var pool = (datum_reagents)reagents;
+        // DEVIATION(DV810): a puddle made hot without a temperature signal boils here, before any of its water dries.
+        FloorPuddle.Boil(pool, this);
         float water = Dm.num(pool.get_reagent_amount(typeof(datum_reagent_water)));
         if (water > 0)
         {
@@ -367,6 +403,9 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         Waiting.Detach(pool.handle_reactions());
         return null;
     }
+
+    [SignalHandler]
+    public void on_puddle_temp_change(datum_reagents _holder = null, object old_temp = null) => FloorPuddle.Boil((datum_reagents)reagents, this);
 
     private object update_timer;
 
