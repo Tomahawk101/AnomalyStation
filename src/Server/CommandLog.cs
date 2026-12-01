@@ -35,7 +35,7 @@ namespace Anomaly.Server;
 /// version 1 <c>Input</c>), <c>m</c> and <c>moveX,moveY,yaw,flags</c> (a <see cref="CommandKind.Motion"/> frame) or <c>a</c> and
 /// <c>kind,target,button,modifiers,targetKind,x,y,z,iconX,iconY,keybinding,keyUp</c> (a <see cref="CommandKind.Action"/>; M3's lines have
 /// the first four, which parse as before; then the aim zone, and version 15's radial menu and element, when set; version 17's drop
-/// adds <c>aim,menu,element,window,params,overKind,overTarget,overX,overY,overZ,dragTime</c>), or <c>s</c> and <c>type,channel,visible</c>
+/// (and version 102's click with a Behind) adds <c>aim,menu,element,window,params,overKind,overTarget,overX,overY,overZ,dragTime</c>), or <c>s</c> and <c>type,channel,visible</c>
 /// (version 38: a <see cref="ActionKind.Say"/>, its type and channel as hex UTF-8, <c>-</c> for no channel; the entry is the TEXT), or <c>w</c> (version 97: a Join
 /// of a client that loads the world first, DV597); TEXT is <c>-</c> for none or <c>:</c> followed by
 /// the text with <c>\</c>, newlines and tabs escaped (<c>\\</c>, <c>\n</c>, <c>\r</c>, <c>\t</c>).
@@ -394,7 +394,7 @@ public sealed class CommandLog
     {
         CommandKind.Motion => Inv($"m{c.Motion.MoveX},{c.Motion.MoveY},{c.Motion.Yaw},{(byte)c.Motion.Flags}"),
         CommandKind.Action when c.Action == ActionKind.Say => "s" + Hex(c.SayType) + "," + Hex(c.SayChannel) + "," + (c.SayVisible ? "1" : "0"),
-        CommandKind.Action => Inv($"a{(byte)c.Action},{c.Target},{(byte)c.Button},{(byte)c.Modifiers},{(byte)c.TargetKind},{c.TurfX},{c.TurfY},{c.TurfZ},{c.IconX},{c.IconY},{(byte)c.Keybinding},{(c.KeyUp ? 1 : 0)}{(c.AimZone != AimZone.None || c.RadialMenu != 0 || c.UiWindow != 0 || IsDrop(c) || c.Aim.HasValue ? "," + (byte)c.AimZone : "")}{(c.RadialMenu != 0 || c.UiWindow != 0 || IsDrop(c) || c.Aim.HasValue ? "," + c.RadialMenu + "," + c.RadialElement : "")}{(c.UiWindow != 0 || IsDrop(c) || c.Aim.HasValue ? "," + c.UiWindow + "," + (c.UiParams == null ? "-" : Convert.ToHexString(Encoding.UTF8.GetBytes(c.UiParams))) : "")}{(IsDrop(c) || c.Aim.HasValue ? "," + (byte)c.OverKind + "," + c.OverTarget + "," + c.OverX + "," + c.OverY + "," + c.OverZ + "," + c.DragTime : "")}{(c.Aim is ShotAim aim ? "," + aim.East + "," + aim.North + "," + aim.Up + "," + aim.Yaw + "," + aim.Pitch + (aim.Seen != 0 ? "," + aim.Seen : "") : "")}"),
+        CommandKind.Action => Inv($"a{(byte)c.Action},{c.Target},{(byte)c.Button},{(byte)c.Modifiers},{(byte)c.TargetKind},{c.TurfX},{c.TurfY},{c.TurfZ},{c.IconX},{c.IconY},{(byte)c.Keybinding},{(c.KeyUp ? 1 : 0)}{(c.AimZone != AimZone.None || c.RadialMenu != 0 || c.UiWindow != 0 || HasOver(c) || c.Aim.HasValue ? "," + (byte)c.AimZone : "")}{(c.RadialMenu != 0 || c.UiWindow != 0 || HasOver(c) || c.Aim.HasValue ? "," + c.RadialMenu + "," + c.RadialElement : "")}{(c.UiWindow != 0 || HasOver(c) || c.Aim.HasValue ? "," + c.UiWindow + "," + (c.UiParams == null ? "-" : Convert.ToHexString(Encoding.UTF8.GetBytes(c.UiParams))) : "")}{(HasOver(c) || c.Aim.HasValue ? "," + (byte)c.OverKind + "," + c.OverTarget + "," + c.OverX + "," + c.OverY + "," + c.OverZ + "," + c.DragTime : "")}{(c.Aim is ShotAim aim ? "," + aim.East + "," + aim.North + "," + aim.Up + "," + aim.Yaw + "," + aim.Pitch + (aim.Seen != 0 ? "," + aim.Seen : "") : "")}"),
         CommandKind.Join when c.WaitsForLoad => "w", // version 97 (DV597)
         _ => c.Dirs != HeldDirs.None ? Inv($"d{(byte)c.Dirs}") : "-",
     };
@@ -497,6 +497,7 @@ public sealed class CommandLog
 
     private static string Inv(FormattableString s) => s.ToString(CultureInfo.InvariantCulture);
 
-    // Version 17: a drop's line carries the aim zone, the radial fields and version 16's window fields (zeros, '-') before its own six values.
-    private static bool IsDrop(in QueuedCommand c) => c.Action == ActionKind.Drop;
+    // Version 17: a drop's line carries the aim zone, the radial fields and version 16's window fields (zeros, '-') before its own six values;
+    // version 102 (DV832): so does a click's with a Behind (its over fields).
+    private static bool HasOver(in QueuedCommand c) => c.Action == ActionKind.Drop || c.OverKind != TargetKind.None;
 }

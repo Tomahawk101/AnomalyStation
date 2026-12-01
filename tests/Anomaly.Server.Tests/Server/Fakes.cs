@@ -708,7 +708,7 @@ internal sealed class FakeClients : IClientEntryPoints
     /// <summary>Version 16: logs the tgui message as "tgui WINDOW TYPE JSON" (the payload json_encoded, "-" for none).</summary>
     public void TguiMessage(client player, string window, string type, DmList payload) => Actions.Add((World.Current.Tick, ((client_test_m1_server_client)player).key, "tgui " + window + " " + type + " " + (payload == null ? "-" : Dm.json_encode(payload)), World.Current.usr));
 
-    public void Click(client player, atom target, string @params)
+    public void Click(client player, atom target, string @params, atom behind = null)
         => Clicks.Add((World.Current.Tick, ((client_test_m1_server_client)player).key, target, @params, World.Current.usr));
 
     // Version 17: a drop (tg's /client/MouseDrag and /client/MouseDrop).

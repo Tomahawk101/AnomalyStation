@@ -3582,3 +3582,20 @@ view does. A standing body no player steers is turned by the server itself. Turn
 the radial's Turn over (section 98).
 
 Tests: `Protocol/ProtocolV101TurnTests`, `Protocol/CodecV2Tests`, `Integration/TurnAroundGameplayTests` (server).
+
+## 105. Version 102 (DV832: tools through a floor puddle)
+
+A **Click** may end with its Behind, `[target]` (section 4's target, an entity or a turf) after its aim: what the client's pick finds behind the
+floor puddle (`/obj/effect/decal/cleanable/mixed_spill`) the click hit, along the same ray with the puddle skipped (`WorldPicker.PickBehind`,
+`ClickBehind.IsPuddle`). It travels in `ActionMessage`'s Over fields, which until now only a Drop carried. A click without a Behind has no such
+bytes, so its bytes are version 101's and an older recording replays as it was. A Behind that is a screen entry or a ceiling, over fields on a
+throw, a put-down, a hover or any other kind but a drop, and any byte after the Behind are refused (`BadValue`, `TrailingBytes`). Examples:
+`0A 05 04 01 2C 01 00 10 0C` a left click on entity 44, `0A 05 04 01 2C 01 00 10 0C 02 0B 0A 01` the same with the turf (11, 10, 1) behind,
+`0A 05 04 01 2C 01 00 10 0C 01 AC 02` with entity 300 behind, `0A 05 04 01 2C 01 00 10 0C 03 03` refused (a screen entry behind).
+
+The server checks the Behind as it checks a click's target (`ValidAction`; `TryResolveTarget`: in view, not invisible) and passes it to
+`ClientSeam.Click`, null when absent or refused. There, a click on a live puddle by a living mob with an item in its active hand that the puddle
+has no use for (`PuddleClicks.Takes`) goes to the Behind when that is on the puddle's tile, else to the puddle's floor. The command log writes a
+click's over fields when it has a Behind.
+
+Tests: `Protocol/ProtocolV102BehindTests`, `Client/Play/ClickBehindTests`, `Integration/PuddleToolPassThroughGameplayTests` (server).

@@ -57,8 +57,9 @@ public interface IClientEntryPoints
     /// <summary>M2: combat mode (<see cref="ClientSeam.ToggleCombatMode"/>).</summary>
     void ToggleCombatMode(client player) => ClientSeam.ToggleCombatMode(player);
 
-    /// <summary>M2: a click with tg's params text (<see cref="ClientSeam.Click"/>, <see cref="ClientSeam.ClickParams(string, bool, bool, bool)"/>); from M4a the target may also be a turf or a screen object of the player's <c>client.screen</c>.</summary>
-    void Click(client player, atom target, string @params) => ClientSeam.Click(player, target, @params);
+    /// <summary>M2: a click with tg's params text (<see cref="ClientSeam.Click"/>, <see cref="ClientSeam.ClickParams(string, bool, bool, bool)"/>); from M4a the target may also be a turf or a screen object of the player's <c>client.screen</c>.
+    /// Version 102 (DV832): <paramref name="behind"/> is what the client's pick found behind a floor puddle it clicked.</summary>
+    void Click(client player, atom target, string @params, atom behind = null) => ClientSeam.Click(player, target, @params, behind);
 
     /// <summary>Version 81 (D328): a throw at the target with a click's params text (<see cref="ClientSeam.Throw"/>).</summary>
     void Throw(client player, atom target, string @params) => ClientSeam.Throw(player, target, @params);

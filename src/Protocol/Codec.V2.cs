@@ -158,8 +158,9 @@ public static partial class Codec
             throw Bad("an aim on an action that is not a click or a mouse action");
         if (message.Kind is not (ActionKind.Click or ActionKind.Throw or ActionKind.PutDown or ActionKind.Hover) && message.AimZone != AimZone.None)
             throw Bad("an aim zone on an action that is not a click or a hover");
-        if (message.Kind != ActionKind.Drop && (message.OverKind != TargetKind.None || message.OverTarget != 0 || message.OverX != 0 || message.OverY != 0 || message.OverZ != 0 || message.DragTime != 0))
-            throw Bad("a drop's fields on an action that is not a drop");
+        if (message.Kind is not (ActionKind.Drop or ActionKind.Click) && (message.OverKind != TargetKind.None || message.OverTarget != 0 || message.OverX != 0 || message.OverY != 0 || message.OverZ != 0)
+            || message.Kind != ActionKind.Drop && message.DragTime != 0)
+            throw Bad("a drop's fields on an action that is not a drop"); // version 102 (DV832): a click's Behind is the Over fields
         if (message.Kind != ActionKind.Keybinding && (message.Keybinding != KeybindingCode.None || message.KeyUp))
             throw Bad("a keybinding or a key release on an action that is not a keybinding");
         if (message.Kind is not (ActionKind.DevCommand or ActionKind.Topic or ActionKind.Say or ActionKind.Emote or ActionKind.Verb or ActionKind.PopupClose or ActionKind.ContextPick) && message.Text != null)
@@ -244,6 +245,8 @@ public static partial class Codec
                 w.WriteByte(message.IconY);
                 if (message.Aim.HasValue)
                     WriteAim(ref w, message.Aim.Value);
+                if (message.Kind == ActionKind.Click)
+                    WriteBehind(ref w, message); // version 102 (DV832)
                 break;
             case ActionKind.MouseDown:
             case ActionKind.MouseDrag:
@@ -442,6 +445,8 @@ public static partial class Codec
                         throw Bad("a click with an icon pixel over " + Limits.MaxIconPixel);
                     if ((mods & ModifierAimBit) != 0)
                         aim = ReadAim(ref r);
+                    if (kind == ActionKind.Click)
+                        ReadBehind(ref r, out overKind, out overTarget, out overX, out overY, out overZ); // version 102 (DV832)
                     if (kind is ActionKind.Throw or ActionKind.PutDown && (button != ClickButton.Left || modifiers != ClickModifiers.None))
                         throw Bad("a throw or a put-down that is not a plain left click");
                     break;

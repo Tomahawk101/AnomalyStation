@@ -290,9 +290,10 @@ public sealed class PlaySession
     /// Version 34: <paramref name="aim"/> is the camera's ray (<see cref="AimOf"/>) of a click on the world, so a shot flies along the crosshair (DV94).
     /// False, and nothing sent, when there is no target or no button. Package 3 (ui-overhaul.md section 10): a belt cell of the bar
     /// (<see cref="LiveHud.BeltCellOf"/>) is ours, not a tg entry: a plain left click on it is that cell's <see cref="HotbarPress"/>, as its key
-    /// is, and no click goes out (false).
+    /// is, and no click goes out (false). Version 102 (DV832): <paramref name="behind"/> is what the pick found behind a clicked floor puddle (an entity or a
+    /// turf), sent as the click's Behind.
     /// </summary>
-    public bool Click(in ClickTarget target, ClickButton button, ClickModifiers modifiers, ShotAim? aim = null)
+    public bool Click(in ClickTarget target, ClickButton button, ClickModifiers modifiers, ShotAim? aim = null, ClickTarget behind = default)
     {
         if (LiveHud.BeltCellOf(target) is int cell and > 0)
         {
@@ -302,7 +303,17 @@ public sealed class PlaySession
         }
         if (!target.IsSet || button == ClickButton.None || LiveHud.IsOurs(target)) // slice 4A: any other of ours (the own sprite) is never sent
             return false;
-        Send(MakeTargeted(ActionKind.Click, target, button, modifiers, aim));
+        ActionMessage click = MakeTargeted(ActionKind.Click, target, button, modifiers, aim);
+        if (behind.Kind is TargetKind.Entity or TargetKind.Turf)
+            click = click with
+            {
+                OverKind = behind.Kind,
+                OverTarget = behind.Kind == TargetKind.Entity ? behind.Id : 0,
+                OverX = behind.Kind == TargetKind.Turf ? behind.X : 0,
+                OverY = behind.Kind == TargetKind.Turf ? behind.Y : 0,
+                OverZ = behind.Kind == TargetKind.Turf ? behind.Z : 0,
+            };
+        Send(click);
         return true;
     }
 

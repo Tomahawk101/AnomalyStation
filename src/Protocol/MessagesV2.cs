@@ -621,7 +621,10 @@ public readonly record struct ActionMessage(uint FrameSeq, ActionKind Kind, long
 
     // ---- protocol version 17 (drag and drop, MessagesV17.cs) ----
 
-    /// <summary>Version 17: what a <see cref="ActionKind.Drop"/> was released over (BYOND's <c>over_object</c>): an entity, a turf or a screen entry; None for every other kind.</summary>
+    /// <summary>
+    /// Version 17: what a <see cref="ActionKind.Drop"/> was released over (BYOND's <c>over_object</c>): an entity, a turf or a screen entry. Version 102 (DV832):
+    /// a <see cref="ActionKind.Click"/>'s Behind, what the client's pick found behind the floor puddle it hit (an entity or a turf), or None. None for every other kind.
+    /// </summary>
     public TargetKind OverKind { get; init; }
 
     /// <summary>Version 17: the id of an entity or screen <see cref="OverKind"/>, else 0.</summary>
