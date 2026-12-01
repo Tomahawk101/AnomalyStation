@@ -339,6 +339,8 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
         RegisterSignal((datum)reagents, COMSIG_REAGENTS_HOLDER_UPDATED, nameof(on_puddle_changed));
         // DEVIATION(DV810): water boils off a puddle at 100 C, as tg's plasma boils off on its holder's temperature signal.
         RegisterSignal((datum)reagents, COMSIG_REAGENTS_TEMP_CHANGE, nameof(on_puddle_temp_change));
+        // DEVIATION(DV819): a flame used on a puddle that can burn lights it; the held-flame element above still heats it.
+        RegisterSignal(this, COMSIG_ATOM_ITEM_INTERACTION, nameof(on_flame_used));
         START_PROCESSING(SSobj, this);
         if (loc is turf floor)
             RegisterSignal(floor, COMSIG_ATOM_ENTERED, nameof(on_entered));
@@ -477,9 +479,17 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
     // reagents_exposed_on_fire (reagent_containers.dm:85) it heats the liquid, so a burning floor boils a plasma puddle.
     public override async DmTask<object> fire_act(object exposed_temperature = null, object exposed_volume = null)
     {
+        // DEVIATION(DV819): fire lights a puddle that can burn; a burning puddle is not heated by its own hotspot.
+        if (GetComponent(typeof(datum_component_urc_burning)) != null)
+            return null;
         await ((datum_reagents)reagents).expose_temperature(exposed_temperature);
+        await UrcBurn.TryLight(this, null, null);
         return null;
     }
+
+    [SignalHandler]
+    public object on_flame_used(atom source = null, mob_living user = null, obj_item tool = null, DmList modifiers = null)
+        => Waiting.NoSleep(UrcBurn.TryLight(this, user, tool)) ? ITEM_INTERACT_SUCCESS : NONE;
 
     // DEVIATION(DV805): a water puddle keeps its floor wet while it lasts and dries away. Its water evaporates at the rate tg
     // lets a splash keep a floor wet (1.5 s a unit), into the tile's air as water vapour (1/20 mol a unit, as tg's gas

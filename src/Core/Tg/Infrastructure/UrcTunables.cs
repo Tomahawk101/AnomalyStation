@@ -53,6 +53,13 @@ public static class UrcTunables
     public static readonly Entry MiasmaBodyShare = Add("miasma.body_share", 0.69f, 0.05f, 1, "fraction", "part of what rots in a body that becomes miasma; the rest is slurry");
     public static readonly Entry MiasmaBurpMinSeconds = Add("miasma.burp_min_seconds", 20, 1, 600, "s", "shortest wait between a rotting source's burps");
     public static readonly Entry MiasmaBurpMaxSeconds = Add("miasma.burp_max_seconds", 40, 1, 600, "s", "longest wait between burps; below the shortest, the shortest is used");
+    public static readonly Entry BurnAlcoholThreshold = Add("burn.alcohol_threshold", 50, 0, 100, "strength", "the mix strength (boozepwr by units) at which alcohol lights");
+    public static readonly Entry BurnRateMultiplier = Add("burn.rate_multiplier", 5, 0.1f, 20, "times", "each burn tick uses burning_volume times this; 1 is tg's burner");
+    public static readonly Entry BurnEnergyMultiplier = Add("burn.energy_multiplier", 10, 0, 30, "times", "the energy a burning liquid releases per unit times this (not plasma); 1 is real-world");
+    public static readonly Entry BurnEnergyAlcohol = Add("burn.energy.alcohol", 19.1f, 0, 100, "kJ/u", "ethanol's energy per unit at strength 100, scaled by strength");
+    public static readonly Entry BurnEnergyFuel = Add("burn.energy.fuel", 31.0f, 0, 100, "kJ/u", "welding fuel's energy per unit");
+    public static readonly Entry BurnEnergyOil = Add("burn.energy.oil", 33.3f, 0, 100, "kJ/u", "oil's energy per unit");
+    public static readonly Entry BurnEnergyPyrosium = Add("burn.energy.pyrosium", 19.1f, 0, 100, "kJ/u", "pyrosium's energy per unit (ethanol's, a placeholder)");
 
     /// <summary>The entry named <paramref name="name"/>, or null.</summary>
     public static Entry Find(string name) => Entries.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));

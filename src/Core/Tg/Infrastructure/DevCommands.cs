@@ -466,8 +466,9 @@ public static class DevCommands
         return Inv($"a {(walk ? "walking" : "running")} footstep stride is now {tiles:0.##} tiles (a step every {tiles * 2:0.##})");
     }
 
-    /// <summary>The presets <c>urc preset</c> knows (DV817; step 7 adds its own).</summary>
-    private static readonly string[] UrcPresets = [];
+    // DEVIATION(DV819): urc preset real|tg sets the burning liquids' energy multiplier to real-world (1) or tg's gas-fire scale (10).
+    /// <summary>The presets <c>urc preset</c> knows: each sets <see cref="UrcTunables.BurnEnergyMultiplier"/>.</summary>
+    private static readonly Dictionary<string, float> UrcPresets = new(StringComparer.OrdinalIgnoreCase) { ["real"] = 1, ["tg"] = 10 };
 
     /// <summary>
     /// DV817: <c>urc</c> lists the URC values (<see cref="UrcTunables"/>); <c>urc NAME [VALUE]</c> shows or sets one;
@@ -498,7 +499,12 @@ public static class DevCommands
                 return entry.ToString();
             }
             case ["preset", var name]:
-                return Inv($"no URC preset '{name}'; the presets: {(UrcPresets.Length == 0 ? "none" : string.Join(", ", UrcPresets))}");
+            {
+                if (!UrcPresets.TryGetValue(name, out float multiplier))
+                    return Inv($"no URC preset '{name}'; the presets: {string.Join(", ", UrcPresets.Keys)}");
+                UrcTunables.Set(world, UrcTunables.BurnEnergyMultiplier, multiplier);
+                return UrcTunables.BurnEnergyMultiplier.ToString();
+            }
             case ["boil"]:
                 return string.Join("\n", boil.Rules.Zip(boil.StartingRules, (now, start) => Inv($"{DmTypes.PathOf(now.Reagent)}: {Kelvin(now.Boils)} (starting {Kelvin(start.Boils)})")));
             case ["boil", var path, var value]:

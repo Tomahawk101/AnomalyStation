@@ -94,7 +94,7 @@ public class UrcTunablesTests
         });
         _output.WriteLine(list);
         _output.WriteLine($"T1: {UrcTunables.All.Count} entries");
-        Assert.Equal(12, UrcTunables.All.Count);
+        Assert.Equal(19, UrcTunables.All.Count);
         Assert.Equal(UrcTunables.All.Count + 1, list.Split('\n').Length);
         foreach (UrcTunables.Entry e in UrcTunables.All)
             Assert.Contains(e.Name + " = ", list);
@@ -313,7 +313,7 @@ public class UrcTunablesTests
         var r = Room();
         ulong before = r.World.ComputeStateHash();
         string reply = r.In(() => Urc("preset", "anything"));
-        Assert.Equal("no URC preset 'anything'; the presets: none", reply);
+        Assert.Equal("no URC preset 'anything'; the presets: real, tg", reply);
         Assert.Equal(before, r.World.ComputeStateHash());
         foreach (UrcTunables.Entry e in UrcTunables.All)
             Assert.Equal(e.Default, r.In(() => e.Value));

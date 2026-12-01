@@ -1,6 +1,7 @@
-// Anomaly Station code, not a translation of tg: which cups are drinks, and which boil their liquid off (DV810).
+// Anomaly Station code, not a translation of tg: which cups are drinks, which boil their liquid off (DV810), and which can burn (DV819).
 using System.Linq;
 using Anomaly.Core.DmShim;
+using Anomaly.Core.Kernel;
 using static Anomaly.Core.Tg.Defines;
 
 namespace Anomaly.Core.Tg;
@@ -32,7 +33,21 @@ public partial class obj_item_reagent_containers_cup
     {
         if (DrinkContainers.BoilsOpen(this) && reagents is datum_reagents holder)
             RegisterSignal(holder, COMSIG_REAGENTS_TEMP_CHANGE, nameof(on_boil_temp_change));
+        // DEVIATION(DV819): an open drink that can burn is lit by fire or a flame.
+        if (DrinkContainers.IsDrink(this))
+        {
+            RegisterSignal(this, COMSIG_ATOM_FIRE_ACT, nameof(on_drink_fire));
+            RegisterSignal(this, COMSIG_ATOM_ITEM_INTERACTION, nameof(on_drink_flame_used));
+        }
     }
+
+    [SignalHandler]
+    public void on_drink_fire(atom source = null, object exposed_temperature = null, object exposed_volume = null)
+        => Waiting.NoSleep(UrcBurn.TryLight(this, null, null));
+
+    [SignalHandler]
+    public object on_drink_flame_used(atom source = null, mob_living user = null, obj_item tool = null, DmList modifiers = null)
+        => Waiting.NoSleep(UrcBurn.TryLight(this, user, tool)) ? ITEM_INTERACT_SUCCESS : NONE;
 
     // DEVIATION(DV810): open drinkware and vessels boil off as tg's plasma does (toxin_reagents.dm:130); capped or unopened ones stay shut.
     [SignalHandler]
