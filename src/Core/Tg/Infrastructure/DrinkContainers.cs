@@ -48,6 +48,6 @@ public partial class obj_item_reagent_containers_cup
     {
         var holder = (datum_reagents)reagents;
         if (Dm.truthy(is_open_container()) && !Dm.truthy(Dm.bitand(holder.flags, SEALED_CONTAINER)))
-            FloorPuddle.Boil(holder, this);
+            FloorPuddle.Boil(holder, this, onFloor: false);
     }
 }

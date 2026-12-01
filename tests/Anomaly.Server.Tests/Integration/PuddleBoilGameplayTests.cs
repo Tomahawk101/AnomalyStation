@@ -15,7 +15,7 @@ namespace Anomaly.Server.Tests.Integration;
 /// <summary>
 /// DV810 through a real server, in MetaStation's janitor closet: a lit welder held to a water puddle or a glass of water boils
 /// the water off as vapor once the liquid passes 100 C, and a beaker keeps its water however hot. With DV808 the steam comes
-/// back as water, so the closet loses none.
+/// back as water, so the closet loses none. DV811: hydrogen splashed on the floor leaves as hydrogen gas.
 /// </summary>
 public class PuddleBoilGameplayTests
 {
@@ -251,5 +251,41 @@ public class PuddleBoilGameplayTests
             }
         }
         Assert.Equal(0, c.NewRuntimes);
+    }
+
+    [MetaServerFact]
+    public void G4_hydrogen_splashed_on_the_floor_leaves_as_gas()
+    {
+        using var c = new Closet(813, T20C);
+        float before;
+        using (c.World.World.Enter())
+            before = Hydrogen();
+        c.Hold(loc =>
+        {
+            var beaker = Dm.@new<obj_item_reagent_containers_cup_beaker>(loc);
+            Waiting.NoSleep(Holder(beaker).add_reagent(typeof(datum_reagent_hydrogen), 30));
+            return beaker;
+        });
+        c.World.Run(Second);
+        Assert.True(c.Player.Session.Click(new ClickTarget(TargetKind.Turf, 0, 148, 107, 1), ClickButton.Right, ClickModifiers.None));
+        c.World.Run(Second);
+        using (c.World.World.Enter())
+        {
+            var puddle = FloorPuddle.On(locate(148, 107, 1));
+            _output.WriteLine($"G4: puddle {(puddle == null ? "none" : Amount(puddle, typeof(datum_reagent_hydrogen)) + " u hydrogen")}; hydrogen {before} -> {Hydrogen()} mol");
+            Assert.Equal(0, Amount(puddle, typeof(datum_reagent_hydrogen)));
+            Assert.Equal(before + 1.5f, Hydrogen(), 0.05f);
+        }
+        Assert.Equal(0, c.NewRuntimes);
+
+        static float Hydrogen()
+        {
+            float total = 0;
+            for (int x = 145; x <= 151; x++)
+                for (int y = 103; y <= 109; y++)
+                    if (locate(x, y, 1) is turf_open { air: datum_gas_mixture air })
+                        total += Dm.num(air.moles[typeof(datum_gas_hydrogen)]);
+            return total;
+        }
     }
 }

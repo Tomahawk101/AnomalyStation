@@ -33,6 +33,7 @@ client's top-right corner, in its window title and in the first line of the serv
 - A lit welder or lighter used on a floor puddle heats it as it heats a beaker, so a plasma puddle boils into gas.
 - Water vapor that condenses or freezes on a floor now collects as water in a floor puddle, and no longer washes a puddle away.
 - Water now boils off a floor puddle, an open drink or a bucket at 100 C as steam; beakers and cooking pots keep theirs.
+- Hydrogen, healium, freon and the other gas reagents spilled on a floor now leave as their gas; in a beaker they stay liquid.
 - MetaStation's janitor closet has a floor drain: crowbar the cart on its grate to empty the mop bucket without a mess.
 
 ### Changed

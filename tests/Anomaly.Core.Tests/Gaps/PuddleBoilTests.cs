@@ -15,7 +15,8 @@ namespace Anomaly.Core.Tests.Gaps;
 /// DV810 in a sealed toy room: plain water boils off a floor puddle, open drinkware and an open bucket, jerrycan or watering
 /// can at tg's WATER_BOILING_POINT, all of it at once, as water vapor in the tile's air (20 u a mole) at the liquid's
 /// temperature. Heating vessels, closed containers and water's subtypes keep their water. Unless a test says otherwise the
-/// room's air is 320 K, above the condensation point, so nothing condenses back during the check.
+/// room's air is 320 K, above the condensation point, so nothing condenses back during the check. DV811: the reagents of tg's
+/// other gases leave a floor as their gas, at or above a boiling point or at any temperature, and stay in any container.
 /// </summary>
 public class PuddleBoilTests
 {
@@ -374,6 +375,118 @@ public class PuddleBoilTests
             float removed = vapor - Dm.num(t.air.moles[typeof(datum_gas_water_vapor)]), gained = Water(p) - water;
             _output.WriteLine($"A15: vapor removed {removed} mol ({removed * 20} u); puddle gained {gained} u");
             Assert.Equal(gained, removed * 20, 0.00001f);
+        });
+        r.AssertNoRuntimes();
+    }
+
+    private static float Hydrogen() => Gas(typeof(datum_gas_hydrogen));
+
+    private static obj_item_reagent_containers_cup_beaker Beaker(params (Type Reagent, float Units)[] contents)
+    {
+        var beaker = Dm.@new<obj_item_reagent_containers_cup_beaker>(Floor(X - 1));
+        foreach (var (reagent, units) in contents)
+            Waiting.NoSleep(Holder(beaker).add_reagent(reagent, units));
+        return beaker;
+    }
+
+    [Fact]
+    public void B1_hydrogen_splashed_on_a_floor_leaves_as_gas_and_makes_no_puddle()
+    {
+        var r = Room();
+        r.In(() =>
+        {
+            var beaker = Beaker((typeof(datum_reagent_hydrogen), 10));
+            float before = Hydrogen();
+            Waiting.NoSleep(beaker.splash_reagents(Floor()));
+            Assert.Null(FloorPuddle.On(Floor()));
+            Assert.Equal(before + 0.5f, Hydrogen(), 0.001f);
+        });
+        r.AssertNoRuntimes();
+    }
+
+    [Fact]
+    public void B2_hydrogen_splashed_with_juice_leaves_and_the_juice_stays()
+    {
+        var r = Room();
+        r.In(() =>
+        {
+            var beaker = Beaker((typeof(datum_reagent_hydrogen), 10), (typeof(datum_reagent_consumable_orangejuice), 20));
+            float before = Hydrogen();
+            Waiting.NoSleep(beaker.splash_reagents(Floor()));
+            var p = FloorPuddle.On(Floor());
+            Assert.Equal(20, Amount(p, typeof(datum_reagent_consumable_orangejuice)), 0.01f);
+            Assert.Equal(0, Amount(p, typeof(datum_reagent_hydrogen)), 4);
+            Assert.Equal(before + 0.5f, Hydrogen(), 0.001f);
+        });
+        r.AssertNoRuntimes();
+    }
+
+    [Fact]
+    public void B3_hydrogen_arriving_in_a_puddle_as_a_reaction_product_would_leaves_as_gas()
+    {
+        var r = Room();
+        var (p, before) = r.In(() =>
+        {
+            var p = Puddle((typeof(datum_reagent_consumable_orangejuice), 20));
+            float before = Hydrogen();
+            Waiting.NoSleep(Holder(p).add_reagent(typeof(datum_reagent_hydrogen), 10));
+            return (p, before);
+        });
+        r.Step(2);
+        r.In(() =>
+        {
+            Assert.Equal(20, Amount(p, typeof(datum_reagent_consumable_orangejuice)), 0.01f);
+            Assert.Equal(0, Amount(p, typeof(datum_reagent_hydrogen)), 4);
+            Assert.Equal(before + 0.5f, Hydrogen(), 0.001f);
+        });
+        r.AssertNoRuntimes();
+    }
+
+    [Fact]
+    public void B4_hydrogen_in_a_beaker_stays_however_hot()
+    {
+        var r = Room();
+        r.In(() =>
+        {
+            var beaker = Beaker((typeof(datum_reagent_hydrogen), 10));
+            float before = Hydrogen();
+            Heat(beaker, 500);
+            Assert.Equal(10, Amount(beaker, typeof(datum_reagent_hydrogen)), 0.01f);
+            Assert.Equal(before, Hydrogen(), 0.0001f);
+        });
+        r.AssertNoRuntimes();
+    }
+
+    [Fact]
+    public void B5_hydrogen_stays_in_a_puddle_below_its_boiling_point_and_leaves_above_it()
+    {
+        var r = Room();
+        r.In(() =>
+        {
+            var p = Dm.@new<obj_effect_decal_cleanable_mixed_spill>(Floor());
+            float before = Hydrogen();
+            Waiting.NoSleep(Holder(p).add_reagent(typeof(datum_reagent_hydrogen), 10, reagtemp: 15));
+            Assert.Equal(15, Holder(p).chem_temp, 0.01f);
+            Assert.Equal(10, Amount(p, typeof(datum_reagent_hydrogen)), 0.01f);
+            Assert.Equal(before, Hydrogen(), 0.0001f);
+            Heat(p, 25);
+            Assert.Equal(0, Amount(p, typeof(datum_reagent_hydrogen)), 4);
+            Assert.Equal(before + 0.5f, Hydrogen(), 0.001f);
+        });
+        r.AssertNoRuntimes();
+    }
+
+    [Fact]
+    public void B6_healium_leaves_a_puddle_at_any_temperature_even_on_a_tile_at_space_cold()
+    {
+        var r = Room(2.7f);
+        r.In(() =>
+        {
+            var p = Dm.@new<obj_effect_decal_cleanable_mixed_spill>(Floor());
+            float before = Gas(typeof(datum_gas_healium));
+            Waiting.NoSleep(Holder(p).add_reagent(typeof(datum_reagent_healium), 10, reagtemp: 2.7f));
+            Assert.Equal(0, Amount(p, typeof(datum_reagent_healium)), 4);
+            Assert.Equal(before + 0.5f, Gas(typeof(datum_gas_healium)), 0.001f);
         });
         r.AssertNoRuntimes();
     }

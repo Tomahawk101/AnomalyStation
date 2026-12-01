@@ -45,26 +45,38 @@ public static class FloorPuddle
     public const float UnitsPerMole = 20;
 
     /// <summary>
-    /// DV810: the liquids that leave a floor puddle or an open drink or vessel (<see cref="DrinkContainers.BoilsOpen"/>) as gas,
-    /// one row each: the reagent (its own type, not its subtypes), the gas it becomes, the moles of gas a unit makes, and the
-    /// temperature at or above which all of it leaves at once.
-    /// tg's own gas reagents (<see cref="FormsGas"/>) and liquid plasma keep tg's rules and are not listed.
+    /// DV810, DV811: the liquids that leave a floor puddle, or an open drink or vessel (<see cref="DrinkContainers.BoilsOpen"/>),
+    /// as gas, one row each: the reagent (its own type, not its subtypes), the gas it becomes, the moles of gas a unit makes, the
+    /// temperature at or above which all of it leaves at once (null: at any temperature), and whether it leaves a floor only
+    /// (from a container it never does). tg's own gas reagents (<see cref="FormsGas"/>) and liquid plasma keep tg's rules and
+    /// are not listed.
     /// </summary>
-    public static readonly (Type Reagent, string Gas, float MolesPerUnit, float Boils)[] BoilsOff =
+    public static readonly (Type Reagent, string Gas, float MolesPerUnit, float? Boils, bool FloorOnly)[] BoilsOff =
     [
-        (typeof(datum_reagent_water), GAS_WATER_VAPOR, 1 / UnitsPerMole, WATER_BOILING_POINT),
+        (typeof(datum_reagent_water), GAS_WATER_VAPOR, 1 / UnitsPerMole, WATER_BOILING_POINT, false),
+        // DV811: the reagents of tg's other gases leave a floor as their gas. Hydrogen boils at 20.28 K and Halon 1301 at
+        // 215.4 K (-57.75 C), their real boiling points at one atmosphere; freon at tg's FREON_TERMINAL_TEMPERATURE.
+        (typeof(datum_reagent_hydrogen), GAS_HYDROGEN, 1 / UnitsPerMole, 20.28f, true),
+        (typeof(datum_reagent_halon), GAS_HALON, 1 / UnitsPerMole, 215.4f, true),
+        (typeof(datum_reagent_freon), GAS_FREON, 1 / UnitsPerMole, FREON_TERMINAL_TEMPERATURE, true),
+        (typeof(datum_reagent_healium), GAS_HEALIUM, 1 / UnitsPerMole, null, true),
+        (typeof(datum_reagent_hypernoblium), GAS_HYPER_NOBLIUM, 1 / UnitsPerMole, null, true),
+        (typeof(datum_reagent_pluoxium), GAS_PLUOXIUM, 1 / UnitsPerMole, null, true),
+        (typeof(datum_reagent_zauker), GAS_ZAUKER, 1 / UnitsPerMole, null, true),
+        (typeof(datum_reagent_nitrium_low_metabolization), GAS_NITRIUM, 1 / UnitsPerMole, null, true),
     ];
 
     /// <summary>
     /// DV810: every row of <see cref="BoilsOff"/> whose temperature <paramref name="holder"/> has reached leaves it at once, in
     /// the shape of tg's plasma boil (toxin_reagents.dm:130-140): its gas at the liquid's temperature joins the air of
-    /// <paramref name="from"/>'s tile, then the reagent is deleted. With no open tile with air, nothing happens.
+    /// <paramref name="from"/>'s tile, then the reagent is deleted. A floor-only row leaves only when <paramref name="onFloor"/>.
+    /// With no open tile with air, nothing happens.
     /// </summary>
-    public static void Boil(datum_reagents holder, atom from)
+    public static void Boil(datum_reagents holder, atom from, bool onFloor)
     {
-        foreach (var (reagent, gas, molesPerUnit, boils) in BoilsOff)
+        foreach (var (reagent, gas, molesPerUnit, boils, floorOnly) in BoilsOff)
         {
-            if (holder.chem_temp < boils)
+            if (holder.chem_temp < boils || floorOnly && !onFloor)
                 continue;
             float units = Dm.num(holder.get_reagent_amount(reagent));
             if (units <= 0 || get_turf(from) is not turf_open { air: datum_gas_mixture } floor)
@@ -212,6 +224,8 @@ public static class FloorPuddle
             return false;
         foreach (var (type, amount) in absorbed ?? [])
             await source.remove_reagent(type, amount);
+        // DEVIATION(DV811): what boils off a floor leaves as it lands, before it can join the puddle.
+        Boil(source, floor, onFloor: true);
         foreach (var spent in Dm.each_cast<datum_reagent>(source.reagent_list).Where(r => !Admits(r, floor)).ToArray())
             await source.remove_reagent(spent.type, spent.volume);
         if (source.total_volume <= 0)
@@ -378,7 +392,7 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
             return null;
         var pool = (datum_reagents)reagents;
         // DEVIATION(DV810): a puddle made hot without a temperature signal boils here, before any of its water dries.
-        FloorPuddle.Boil(pool, this);
+        FloorPuddle.Boil(pool, this, onFloor: true);
         float water = Dm.num(pool.get_reagent_amount(typeof(datum_reagent_water)));
         if (water > 0)
         {
@@ -405,7 +419,7 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
     }
 
     [SignalHandler]
-    public void on_puddle_temp_change(datum_reagents _holder = null, object old_temp = null) => FloorPuddle.Boil((datum_reagents)reagents, this);
+    public void on_puddle_temp_change(datum_reagents _holder = null, object old_temp = null) => FloorPuddle.Boil((datum_reagents)reagents, this, onFloor: true);
 
     private object update_timer;
 
@@ -432,6 +446,8 @@ public partial class obj_effect_decal_cleanable_mixed_spill : obj_effect_decal_c
                 await pool.expose(floor, TOUCH, r_to_expose: Dm.list(Dm.kv(product, volume)));
                 await pool.remove_reagent(product.type, volume);
             }
+            // DEVIATION(DV811): a reaction product that boils off a floor leaves the puddle as its gas.
+            FloorPuddle.Boil(pool, this, onFloor: true);
         }
         update_timer = null;
         if (QDELETED(this))
