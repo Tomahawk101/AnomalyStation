@@ -15,18 +15,8 @@ namespace Anomaly.Core.Tg;
 // DEVIATION(DV798): in tg a splash exposes the tile and then clears the reagents (reagent_containers.dm:146-176), and nothing
 // holds liquid on a floor. Here the liquids the puddle admits stay on a solid floor after that exposure, in one finite reagent
 // holder per tile (the puddle), so what was poured can be recovered. The exposure itself is tg's, once; the puddle never
-// applies a tile effect again. A reagent tg's tile effect has already turned into something else (gas, its own decal or
-// coating, a changed floor) is cleared as in tg, so nothing exists twice.
-public partial class datum_reagent
-{
-    /// <summary>
-    /// Whether tg's expose_turf of this reagent on <paramref name="floor"/> has already turned it into something else there
-    /// (a gas, its own decal or coating, a changed floor) or would wash a puddle away, so that none of it stays as liquid
-    /// (DV798). A reagent with no tile effect, or with a contact effect only (water's wet floor), is not spent.
-    /// </summary>
-    public virtual bool dm_spent_on_turf(turf floor) => false;
-}
-
+// applies a tile effect again. A reagent is cleared from the landing only for the units tg's own tile effect actually turned
+// into something else there (DV828).
 public partial class datum_reagents
 {
     /// <summary>
@@ -34,6 +24,12 @@ public partial class datum_reagents
     /// (<see cref="FloorPuddle.NoteSoaked"/>); null at any other time (DV798).
     /// </summary>
     public Dictionary<Type, float> dm_soaked;
+
+    /// <summary>
+    /// While an exposure that a floor landing follows runs, the units of each reagent tg's tile effect turned into something
+    /// else (<see cref="FloorPuddle.NoteSpent"/>); null at any other time (DV828).
+    /// </summary>
+    public Dictionary<Type, float> dm_spent;
 }
 
 public static class FloorPuddle
@@ -105,12 +101,6 @@ public static class FloorPuddle
             puddle.condensing = false;
     }
 
-    /// <summary>
-    /// Whether the puddle on <paramref name="floor"/> keeps <paramref name="reagent"/> after tg's exposure: every reagent
-    /// but those tg's own tile effect has already spent (<see cref="datum_reagent.dm_spent_on_turf"/>).
-    /// </summary>
-    public static bool Admits(datum_reagent reagent, turf floor) => !reagent.dm_spent_on_turf(floor);
-
     /// <summary>The reagents whose own expose_turf turns them into gas on a tile (other_reagents.dm:999, 1031, 1680, 1697).</summary>
     public static bool FormsGas(datum_reagent reagent)
         => reagent is datum_reagent_oxygen or datum_reagent_nitrogen or datum_reagent_carbondioxide or datum_reagent_nitrous_oxide;
@@ -142,6 +132,35 @@ public static class FloorPuddle
     {
         if (source.dm_soaked is { } soaked && Dm.num(added) > 0)
             soaked[type] = soaked.GetValueOrDefault(type) + Dm.num(added);
+    }
+
+    /// <summary>
+    /// Adds to <paramref name="reagent"/>'s holder's <see cref="datum_reagents.dm_spent"/>, when a landing is noting it, the
+    /// <paramref name="units"/> tg's tile effect turned into something else (gas, a decal, a coating, a changed floor, a wash),
+    /// so that the landing keeps only the rest (DV828). A copy's exposure (smoke, a living foam) has no open ledger.
+    /// </summary>
+    public static void NoteSpent(datum_reagent reagent, float units)
+    {
+        if (reagent.holder?.dm_spent is { } spent && units > 0)
+            spent[reagent.type] = spent.GetValueOrDefault(reagent.type) + units;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="source"/>'s exposure <paramref name="expose"/> with its spent ledger open and returns what it noted
+    /// (DV828), for the <see cref="KeepOnFloor"/> that follows.
+    /// </summary>
+    public static async DmTask<Dictionary<Type, float>> NotingSpent(datum_reagents source, Func<DmTask<object>> expose)
+    {
+        source.dm_spent = [];
+        try
+        {
+            await expose();
+            return source.dm_spent;
+        }
+        finally
+        {
+            source.dm_spent = null;
+        }
     }
 
     /// <summary>A cup's gulp (_cup.dm:19), the amount one drink from a floor puddle takes.</summary>
@@ -195,10 +214,11 @@ public static class FloorPuddle
     /// rest joins the tile's puddle first, so that it mixes and reacts there as one liquid. Whatever is then over the puddle's
     /// 100 units leaves as a proportional share of the mixture and spreads outward (see <see cref="Spread"/>). What no
     /// reachable tile has room for goes back into <paramref name="source"/>. Returns false when the target is not a solid
-    /// floor, so the caller clears the container as in tg. With <paramref name="exposed"/> false, the liquid reached the floor
-    /// without tg's exposure (DV813), so nothing is removed as spent.
+    /// floor, so the caller clears the container as in tg. <paramref name="spent"/> is the exposure's spent ledger
+    /// (<see cref="NotingSpent"/>); without one (the liquid reached the floor without tg's exposure, DV813) nothing is removed
+    /// as spent.
     /// </summary>
-    public static async DmTask<bool> KeepOnFloor(atom target, datum_reagents source, mob user = null, Dictionary<Type, float> absorbed = null, bool exposed = true)
+    public static async DmTask<bool> KeepOnFloor(atom target, datum_reagents source, mob user = null, Dictionary<Type, float> absorbed = null, Dictionary<Type, float> spent = null)
     {
         if (target is not turf_open_floor floor || isgroundlessturf(floor))
             return false;
@@ -206,14 +226,15 @@ public static class FloorPuddle
             await source.remove_reagent(type, amount);
         // DEVIATION(DV811): what boils off a floor leaves as it lands, before it can join the puddle.
         Boil(source, floor, onFloor: true);
-        if (exposed)
-            foreach (var spent in Dm.each_cast<datum_reagent>(source.reagent_list).Where(r => !Admits(r, floor)).ToArray())
-                await source.remove_reagent(spent.type, spent.volume);
+        // DEVIATION(DV828): only the units tg's tile effect turned into something else leave the landing.
+        foreach (var (type, units) in spent ?? [])
+            await source.remove_reagent(type, min(units, Dm.num(source.get_reagent_amount(type))));
         if (source.total_volume <= 0)
             return true;
         var puddle = On(floor) ?? Dm.@new<obj_effect_decal_cleanable_mixed_spill>(floor);
         var pool = (datum_reagents)puddle.reagents;
-        pool.maximum_volume = pool.total_volume + source.total_volume;
+        // DEVIATION(DV828): a hundredth's headroom over the rounded totals, so no exact share is clipped on the way in.
+        pool.maximum_volume = pool.total_volume + source.total_volume + CHEMICAL_VOLUME_ROUNDING;
         await source.trans_to(pool, source.total_volume, transferred_by: user);
         // DEVIATION(DV801): the pool reacts as the liquid arrives, and a reaction (an explosion) can end the puddle.
         if (QDELETED(puddle))
@@ -236,8 +257,7 @@ public static class FloorPuddle
         var holder = (datum_reagents)body.reagents;
         if (where is not turf_open_floor floor || isgroundlessturf(floor) || !(holder?.total_volume > 0))
             return;
-        await holder.expose(floor, TOUCH);
-        await KeepOnFloor(floor, holder, body);
+        await KeepOnFloor(floor, holder, body, spent: await NotingSpent(holder, () => holder.expose(floor, TOUCH)));
     }
 
     /// <summary>
@@ -279,7 +299,11 @@ public static class FloorPuddle
                     }
                     var puddle = On(tile) ?? Dm.@new<obj_effect_decal_cleanable_mixed_spill>(tile);
                     var into = (datum_reagents)puddle.reagents;
-                    float moved = Dm.num(await pool.trans_to(into, min(share, into.maximum_volume - into.total_volume), transferred_by: user));
+                    float room = min(share, into.maximum_volume - into.total_volume);
+                    // DEVIATION(DV828): a hundredth's headroom while the share moves, so its exact units are not clipped.
+                    into.maximum_volume += CHEMICAL_VOLUME_ROUNDING;
+                    float moved = Dm.num(await pool.trans_to(into, room, transferred_by: user));
+                    into.maximum_volume = max(UrcTunables.PuddleCapacity.Value, into.total_volume);
                     excess -= moved;
                     if (!QDELETED(puddle))
                         await puddle.update_puddle();
@@ -533,32 +557,4 @@ public partial class obj_structure_fluff_shower_drain_custodial : obj_structure_
         name = "custodial floor drain";
         desc = "Roll a janitorial cart onto the grate and crowbar its mop bucket empty here.";
     }
-}
-
-// DEVIATION(DV798): the reagents tg's own tile effect spends. Subtypes follow their parent.
-public partial class datum_reagent_oxygen { public override bool dm_spent_on_turf(turf floor) => true; } // gas (other_reagents.dm:999)
-public partial class datum_reagent_nitrogen { public override bool dm_spent_on_turf(turf floor) => true; } // gas (other_reagents.dm:1031)
-public partial class datum_reagent_carbondioxide { public override bool dm_spent_on_turf(turf floor) => true; } // gas (other_reagents.dm:1680)
-public partial class datum_reagent_nitrous_oxide { public override bool dm_spent_on_turf(turf floor) => true; } // gas (other_reagents.dm:1697)
-public partial class datum_reagent_consumable_flour { public override bool dm_spent_on_turf(turf floor) => true; } // its flour decal
-public partial class datum_reagent_consumable_salt { public override bool dm_spent_on_turf(turf floor) => true; } // its salt pile
-public partial class datum_reagent_carbon { public override bool dm_spent_on_turf(turf floor) => true; } // dirt
-public partial class datum_reagent_ants { public override bool dm_spent_on_turf(turf floor) => true; } // its ants decal
-public partial class datum_reagent_confetti { public override bool dm_spent_on_turf(turf floor) => true; } // its confetti decal
-public partial class datum_reagent_glitter { public override bool dm_spent_on_turf(turf floor) => true; } // its glitter decal
-public partial class datum_reagent_uranium { public override bool dm_spent_on_turf(turf floor) => true; } // its glowing goo
-public partial class datum_reagent_toxin_acid { public override bool dm_spent_on_turf(turf floor) => true; } // the tile's acid coating (industrial waste: its own decal)
-public partial class datum_reagent_fuel { public override bool dm_spent_on_turf(turf floor) => true; } // its fuel pool, which keeps the units (DV827)
-public partial class datum_reagent_thermite { public override bool dm_spent_on_turf(turf floor) => true; } // the thermite coating
-public partial class datum_reagent_carpet { public override bool dm_spent_on_turf(turf floor) => true; } // the carpet it lays
-public partial class datum_reagent_metalgen { public override bool dm_spent_on_turf(turf floor) => true; } // the floor it transmutes
-public partial class datum_reagent_blood { public override bool dm_spent_on_turf(turf floor) => true; } // its blood splatter (the blood_reagent element)
-public partial class datum_reagent_firefighting_foam { public override bool dm_spent_on_turf(turf floor) => true; } // its foam
-public partial class datum_reagent_clf3 { public override bool dm_spent_on_turf(turf floor) => true; } // the fire it starts and the floor it burns through
-public partial class datum_reagent_space_cleaner { public override bool dm_spent_on_turf(turf floor) => true; } // it washes the tile, puddle included
-
-// Liquid plasma boils off only at or above its boiling point (toxin_reagents.dm:142); below it, it stays.
-public partial class datum_reagent_toxin_plasma
-{
-    public override bool dm_spent_on_turf(turf floor) => (holder != null ? holder.chem_temp : T20C) >= LIQUID_PLASMA_BP;
 }

@@ -257,6 +257,9 @@ public partial class datum_reagent_toxin_acid : datum_reagent_toxin
             return dot;
         reac_volume = Dm.round(Dm.num(reac_volume), 0.1f);
         await exposed_turf.acid_act(acidpwr, reac_volume);
+        // DEVIATION(DV828): its coating, unless the turf refused it (space, UNACIDABLE)
+        if (exposed_turf.GetComponent(typeof(datum_component_acid)) is datum_component_acid coating && !QDELETED(coating))
+            FloorPuddle.NoteSpent(this, Dm.num(reac_volume));
         return dot;
     }
 }
@@ -363,6 +366,7 @@ public partial class datum_reagent_toxin_acid_industrial_waste : datum_reagent_t
         obj_effect_decal_cleanable_greenglow_waste goo = exposed_turf.spawn_unique_cleanable(typeof(obj_effect_decal_cleanable_greenglow_waste)) as obj_effect_decal_cleanable_greenglow_waste; //Following similar logic to how ants spawn their cleanables.
         if (QDELETED(goo))
             return null;
+        FloorPuddle.NoteSpent(this, Dm.num(reac_volume)); // DEVIATION(DV828): its goo
 
         goo.decal_reagent = type;
         float rounded_volume = Dm.round(Dm.num(reac_volume), 1);
@@ -582,7 +586,10 @@ public partial class datum_reagent_toxin_plasma : datum_reagent_toxin
             return null;
         float temp = holder != null ? holder.chem_temp : T20C;
         if (temp >= LIQUID_PLASMA_BP)
+        {
             exposed_turf.atmos_spawn_air(Dm.text("[]=[];[]", GAS_PLASMA, reac_volume, TURF_TEMPERATURE(temp)));
+            FloorPuddle.NoteSpent(this, Dm.num(reac_volume)); // DEVIATION(DV828): it is now gas
+        }
         return await base.expose_turf(exposed_turf, reac_volume);
     }
 

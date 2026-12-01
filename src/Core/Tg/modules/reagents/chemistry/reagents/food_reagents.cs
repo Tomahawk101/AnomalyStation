@@ -511,6 +511,7 @@ public partial class datum_reagent_consumable_salt : datum_reagent_consumable
         if (!istype(exposed_turf, typeof(turf)) || (Dm.num(reac_volume) < 1))
             return dot;
         exposed_turf.spawn_unique_cleanable(typeof(obj_effect_decal_cleanable_food_salt));
+        FloorPuddle.NoteSpent(this, Dm.num(reac_volume)); // DEVIATION(DV828): its salt pile
         return dot;
     }
 
@@ -766,7 +767,10 @@ public partial class datum_reagent_consumable_flour : datum_reagent_consumable
 
         obj_effect_decal_cleanable_food_flour flour_decal = exposed_turf.spawn_unique_cleanable(typeof(obj_effect_decal_cleanable_food_flour)) as obj_effect_decal_cleanable_food_flour;
         if (flour_decal != null)
+        {
             await flour_decal.init_reagents(typeof(datum_reagent_consumable_flour), reac_volume);
+            FloorPuddle.NoteSpent(this, Dm.num(reac_volume)); // DEVIATION(DV828): its flour decal
+        }
         return dot;
     }
 }

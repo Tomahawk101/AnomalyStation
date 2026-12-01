@@ -198,12 +198,12 @@ public partial class obj_effect_decal_cleanable_blood : obj_effect_decal_cleanab
         if (Dm.truthy(dried) || !Dm.truthy(can_dry))
             return PROCESS_KILL;
 
-        if (Dm.truthy(decay_bloodiness))
-            Waiting.NoSleep(adjust_bloodiness(-bloodiness / drying_time * Dm.num(seconds_per_tick) * 1 * SECONDS, ignore_timer: TRUE));
-
-        drying_time -= Dm.num(seconds_per_tick) * 1 * SECONDS;
-        if (drying_time <= 0)
-            Waiting.NoSleep(dry());
+        // DEVIATION(DV829): the splatter dries by blood.dry_units_per_second, from its bloodiness and its made reagents alike,
+        // instead of all at once when tg's drying_time runs out; adjust_bloodiness dries it at 0 as in tg.
+        float units = UrcTunables.BloodDryUnitsPerSecond.Value * Dm.num(seconds_per_tick);
+        if (reagents is datum_reagents holder)
+            Waiting.NoSleep(holder.remove_all(units));
+        Waiting.NoSleep(adjust_bloodiness(-units / BLOOD_TO_UNITS_MULTIPLIER, ignore_timer: TRUE));
         return null;
     }
 

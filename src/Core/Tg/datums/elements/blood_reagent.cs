@@ -187,12 +187,17 @@ public partial class datum_element_blood_reagent : datum_element
                 return;
             splatter = Dm.@new<obj_effect_decal_cleanable_blood>(exposed_turf, Dm.truthy(Dm.bitand(blood_type.blood_flags, BLOOD_TRANSFER_VIRAL_DATA)) ? data?["viruses"] : null, dna_list);
             Waiting.NoSleep(splatter.adjust_bloodiness(-Dm.num(splatter.bloodiness) + Dm.num(reac_volume) / BLOOD_TO_UNITS_MULTIPLIER));
+            FloorPuddle.NoteSpent(source, Dm.num(splatter.bloodiness) * BLOOD_TO_UNITS_MULTIPLIER); // DEVIATION(DV828): the new splatter's blood, up to BLOOD_POOL_MAX
             return;
         }
 
         Waiting.NoSleep(splatter.add_blood_DNA(dna_list));
         if (Dm.truthy(Dm.bitand(blood_type.blood_flags, BLOOD_COVER_TURFS)))
+        {
+            float before = Dm.num(splatter.bloodiness);
             Waiting.NoSleep(splatter.adjust_bloodiness(Dm.num(reac_volume) / BLOOD_TO_UNITS_MULTIPLIER));
+            FloorPuddle.NoteSpent(source, (Dm.num(splatter.bloodiness) - before) * BLOOD_TO_UNITS_MULTIPLIER); // DEVIATION(DV828): what the splatter took, up to BLOOD_POOL_MAX
+        }
 
         if (!Dm.truthy(Dm.bitand(blood_type.blood_flags, BLOOD_TRANSFER_VIRAL_DATA)) || !Dm.truthy(data?["viruses"]))
             return;

@@ -377,10 +377,10 @@ public partial class obj_structure_mop_bucket_janitorialcart : obj_structure_mop
             var holder = (datum_reagents)reagents;
             if (drain == null)
             {
-                await holder.expose(loc);
+                var spent = await FloorPuddle.NotingSpent(holder, () => holder.expose(loc)); // DEVIATION(DV828): what the tile effect spends
                 // DEVIATION(DV800): on a solid floor the liquid stays as a puddle; what tg's tile effect spent (gas-forming
                 // reagents included) is removed. What no floor nearby has room for stays in the bucket.
-                if (!await FloorPuddle.KeepOnFloor(loc, holder, user))
+                if (!await FloorPuddle.KeepOnFloor(loc, holder, user, spent: spent))
                     await holder.clear_reagents();
             }
             else

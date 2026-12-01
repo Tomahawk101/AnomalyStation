@@ -190,7 +190,7 @@ public partial class datum_component_urc_rot : datum_component
             {
                 var landing = Dm.@new<datum_reagents>(slurry, NO_REACT);
                 await landing.add_reagent(typeof(datum_reagent_yuck), slurry, reagtemp: Dm.num(air.temperature));
-                await FloorPuddle.KeepOnFloor(source.loc, landing, exposed: false);
+                await FloorPuddle.KeepOnFloor(source.loc, landing);
                 back = Dm.num(landing.total_volume);
                 qdel(landing);
             }

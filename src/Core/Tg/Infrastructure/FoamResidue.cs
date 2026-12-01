@@ -53,15 +53,15 @@ public static class FoamResidue
         group.dm_tiles_ended++;
         if (share <= 0 || tile.loc is not turf_open_floor floor || isgroundlessturf(floor))
             return;
-        var landing = Dm.@new<datum_reagents>(share, NO_REACT);
+        // DEVIATION(DV828): a hundredth's headroom in both holders, so the exact share is not clipped.
+        var landing = Dm.@new<datum_reagents>(share + CHEMICAL_VOLUME_ROUNDING, NO_REACT);
         await holder.trans_to(landing, min(share, holder.total_volume), copy_only: TRUE);
         // firefighting foam's tile effect makes foam, which would end and land again: it lands unexposed, kept whole as liquid
-        var foam = Dm.@new<datum_reagents>(share, NO_REACT);
+        var foam = Dm.@new<datum_reagents>(share + CHEMICAL_VOLUME_ROUNDING, NO_REACT);
         await landing.trans_to(foam, share, target_id: typeof(datum_reagent_firefighting_foam));
         // the rest lands as a splash does: tg's tile exposure once, so what KeepOnFloor removes as spent has had its effect
-        await landing.expose(floor, TOUCH);
-        await FloorPuddle.KeepOnFloor(floor, landing);
-        await FloorPuddle.KeepOnFloor(floor, foam, exposed: false);
+        await FloorPuddle.KeepOnFloor(floor, landing, spent: await FloorPuddle.NotingSpent(landing, () => landing.expose(floor, TOUCH)));
+        await FloorPuddle.KeepOnFloor(floor, foam);
         qdel(landing);
         qdel(foam);
     }

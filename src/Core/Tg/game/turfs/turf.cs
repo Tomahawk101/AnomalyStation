@@ -1118,7 +1118,7 @@ public static partial class GlobalProcs
             vomit.create_reagents(chemicals_lost);
 
         await belly_reagents.trans_to(vomit, chemicals_lost, transferred_by: owner);
-        await FloorPuddle.KeepOnFloor(vomit.loc as atom, (datum_reagents)vomit.reagents, owner, exposed: false); // DEVIATION(DV813): the purged share joins the tile's floor puddle; off a solid floor it stays in the decal as in tg.
+        await FloorPuddle.KeepOnFloor(vomit.loc as atom, (datum_reagents)vomit.reagents, owner); // DEVIATION(DV813): the purged share joins the tile's floor puddle; off a solid floor it stays in the decal as in tg.
         // Clear the stomach of anything even not food
         ((datum_reagents)vomit.reagents).maximum_volume += belly_reagents.total_volume; // DEVIATION(DV814): room in the decal for what the clear moves there instead of deleting it.
         foreach (datum_reagent reagent in Dm.each_cast<datum_reagent>(belly_reagents.reagent_list.Copy()))
@@ -1133,7 +1133,7 @@ public static partial class GlobalProcs
             if (bit_vol > 0)
                 await belly_reagents.trans_to(vomit, min(bit_vol, 10), target_id: reagent.type, transferred_by: owner); // DEVIATION(DV814): moved into the decal instead of deleted.
         }
-        await FloorPuddle.KeepOnFloor(vomit.loc as atom, (datum_reagents)vomit.reagents, owner, exposed: false); // DEVIATION(DV814): what the clear moved joins the puddle as DV813's share does.
+        await FloorPuddle.KeepOnFloor(vomit.loc as atom, (datum_reagents)vomit.reagents, owner); // DEVIATION(DV814): what the clear moved joins the puddle as DV813's share does.
     }
 }
 

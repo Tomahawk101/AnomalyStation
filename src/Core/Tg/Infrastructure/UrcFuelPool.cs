@@ -29,7 +29,8 @@ public static class UrcFuelPool
         var pool = Make(tile);
         var holder = (datum_reagents)pool.reagents;
         holder.maximum_volume = holder.total_volume + units;
-        await holder.add_reagent(reagent.type, units, reagtemp: reagent.holder?.chem_temp ?? T20C);
+        // DEVIATION(DV828): the pool keeps these units, so the landing does not
+        FloorPuddle.NoteSpent(reagent, Dm.num(await holder.add_reagent(reagent.type, units, reagtemp: reagent.holder?.chem_temp ?? T20C)));
         await Spread(pool);
         holder.maximum_volume = max(UrcTunables.PuddleCapacity.Value, holder.total_volume);
     }

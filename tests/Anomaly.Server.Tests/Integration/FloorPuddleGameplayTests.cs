@@ -4,6 +4,7 @@ using Anomaly.Core.Kernel;
 using Anomaly.Core.Tg;
 using Anomaly.Net;
 using Anomaly.Protocol;
+using Xunit.Abstractions;
 using static Anomaly.Core.Tg.Builtins;
 using static Anomaly.Core.Tg.GlobalProcs;
 
@@ -17,6 +18,10 @@ namespace Anomaly.Server.Tests.Integration;
 public class FloorPuddleGameplayTests
 {
     private const int Second = 20;
+
+    private readonly ITestOutputHelper _output;
+
+    public FloorPuddleGameplayTests(ITestOutputHelper output) => _output = output;
 
     private static datum_reagents Holder(atom a) => (datum_reagents)a.reagents;
     private static float Units<T>(atom a) where T : datum_reagent => Dm.num(Holder(a).get_reagent_amount(typeof(T)));
@@ -195,6 +200,64 @@ public class FloorPuddleGameplayTests
         using (w.World.Enter())
             Assert.Equal(0, Holder(oxygen).total_volume);
         Assert.Null(b.Puddle());
+        Assert.Equal(0, w.World.RuntimeErrorCount);
+    }
+
+    // DV828: below tg's 3 u, uranium makes no glowing goo, so all of it stays in the puddle and can be scooped back.
+    [Fact]
+    public void G1_uranium_below_tgs_goo_threshold_stays_in_the_puddle_and_scoops_back()
+    {
+        var b = Bench.Start(8281);
+        using var w = b.World;
+        b.Beaker((typeof(datum_reagent_uranium), 2), (typeof(datum_reagent_water), 8));
+        b.Splash();
+        var puddle = b.Puddle();
+        Assert.NotNull(puddle);
+        float held;
+        using (w.World.Enter())
+        {
+            held = Holder(puddle).total_volume;
+            _output.WriteLine($"G1: puddle {Units<datum_reagent_uranium>(puddle)} u uranium, {Units<datum_reagent_water>(puddle)} u water");
+            Assert.Equal(2, Units<datum_reagent_uranium>(puddle), 4);
+            Assert.InRange(Units<datum_reagent_water>(puddle), 6, 8); // it has begun to dry (DV805: 1.5 s a unit)
+            Assert.Empty(Dm.each<obj_effect_decal_cleanable_greenglow>());
+            b.Me.set_combat_mode(Dm.FALSE);
+        }
+        var empty = b.Beaker();
+        Assert.True(b.Player.Session.Click(new ClickTarget(TargetKind.Entity, puddle.dm_id, 0, 0, 0, 16, 16), ClickButton.Left, ClickModifiers.None));
+        w.Run(Second);
+        using (w.World.Enter())
+        {
+            _output.WriteLine($"G1: scooped {Holder(empty).total_volume} u of the puddle's {held} u");
+            Assert.Equal(2, Units<datum_reagent_uranium>(empty), 4);
+            Assert.Equal(held, Holder(empty).total_volume, 1);
+        }
+        Assert.Equal(0, w.World.RuntimeErrorCount);
+    }
+
+    // DV828: a beaker thrown at the pen's window spills on the window, which flour has no effect on; the whole spill lands on
+    // the floor where the beaker falls, with no flour patch.
+    [Fact]
+    public void G2_flour_thrown_at_a_window_lands_whole_in_the_puddle_where_the_beaker_falls()
+    {
+        var b = Bench.Start(8282);
+        using var w = b.World;
+        var beaker = b.Beaker((typeof(datum_reagent_consumable_flour), 10), (typeof(datum_reagent_water), 10));
+        obj_structure_window_fulltile window;
+        using (w.World.Enter())
+            window = Dm.locate<obj_structure_window_fulltile>(locate(13, 10, 1));
+        Assert.True(b.Player.Session.Throw(new ClickTarget(TargetKind.Entity, window.dm_id, 0, 0, 0, 16, 16), null));
+        w.Run(2 * Second);
+        using (w.World.Enter())
+        {
+            var landed = get_turf(beaker);
+            var puddle = FloorPuddle.On(landed);
+            _output.WriteLine($"G2: beaker at {landed.x},{landed.y}; puddle {(puddle == null ? "none" : $"{Units<datum_reagent_water>(puddle)} u water, {Units<datum_reagent_consumable_flour>(puddle)} u flour")}; flour patches {Dm.each<obj_effect_decal_cleanable_food_flour>().Count()}");
+            Assert.Equal(0, Holder(beaker).total_volume);
+            Assert.Equal(10, Units<datum_reagent_consumable_flour>(puddle), 4);
+            Assert.InRange(Units<datum_reagent_water>(puddle), 8, 10); // it has begun to dry (DV805)
+            Assert.Empty(Dm.each<obj_effect_decal_cleanable_food_flour>());
+        }
         Assert.Equal(0, w.World.RuntimeErrorCount);
     }
 }

@@ -24,7 +24,12 @@ public partial class datum_reagent_thermite : datum_reagent
     {
         object dot = await base.expose_turf(exposed_turf, reac_volume);
         if (Dm.num(reac_volume) >= 1)
+        {
             await exposed_turf.AddComponent(typeof(datum_component_thermite), reac_volume);
+            // DEVIATION(DV828): its coating, unless the turf refused it (thermite.dm:41-49)
+            if (exposed_turf.GetComponent(typeof(datum_component_thermite)) is datum_component_thermite coating && !QDELETED(coating) && Dm.num(coating.amount) > 0)
+                FloorPuddle.NoteSpent(this, Dm.num(reac_volume));
+        }
         return dot;
     }
 
@@ -88,6 +93,8 @@ public partial class datum_reagent_clf3 : datum_reagent
     // tg: code/modules/reagents/chemistry/reagents/pyrotechnic_reagents.dm:66
     public override async DmTask<object> expose_turf(turf exposed_turf = null, object reac_volume = null)
     {
+        if (isfloorturf(exposed_turf))
+            FloorPuddle.NoteSpent(this, Dm.num(reac_volume)); // DEVIATION(DV828): burned away on a floor
         object dot = await base.expose_turf(exposed_turf, reac_volume);
         if (isplatingturf(exposed_turf))
         {
@@ -628,6 +635,7 @@ public partial class datum_reagent_firefighting_foam : datum_reagent
                 Dm.@new<obj_effect_particle_effect_fluid_foam_firefighting>(open_turf);
             else if (found is obj_effect_particle_effect_fluid_foam_firefighting foam)
                 foam.lifetime = Dm.initial(foam.GetType(), (obj_effect_particle_effect_fluid_foam_firefighting f) => f.lifetime); //reduce object churn a little bit when using smoke by keeping existing foam alive a bit longer
+            FloorPuddle.NoteSpent(this, Dm.num(reac_volume)); // DEVIATION(DV828): its foam
         }
 
         obj_effect_hotspot hotspot = Dm.locate<obj_effect_hotspot>(open_turf);
