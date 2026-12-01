@@ -88,28 +88,6 @@ public partial class MapRenderer
     }
 
     /// <summary>
-    /// D325: the height above the floor of a thing at (<paramref name="x"/>, <paramref name="y"/>) on a level's tile drawn as a ramp (tg's stairs,
-    /// <see cref="ModelEntry.RestOnRamp"/>): up the flight by its dir, a level's height at its far edge; false: no ramp there.
-    /// </summary>
-    // DEVIATION(DV370): the stairs' flight lifts what stands on it
-    public bool TryRampOn(float x, float y, int z, out float height)
-    {
-        height = 0f;
-        int tx = (int)MathF.Round(x), ty = (int)MathF.Round(y);
-        if (!_byCell.TryGetValue((tx, ty, z), out List<StaticRecord> here))
-            return false;
-        foreach (StaticRecord record in here)
-        {
-            if (record.Model is { RestOnRamp: true } && record.Instances.Count > 0)
-            {
-                height = StairRamp.Progress(record.SeenDir, x, y, tx, ty) * TileSpace.LevelHeight;
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /// <summary>
     /// DV127: the height a body lying on the tile is drawn at: the top of a bed's or a stretcher's model (<see cref="ModelEntry.RestOnTop"/>) or of a
     /// table (tg draws a patient over the bed's sprite, the elevation lifting one on a bed or a table); false: on the floor.
     /// </summary>
