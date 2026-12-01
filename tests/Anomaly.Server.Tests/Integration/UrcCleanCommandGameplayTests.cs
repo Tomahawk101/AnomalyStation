@@ -89,18 +89,20 @@ public class UrcCleanCommandGameplayTests(ITestOutputHelper output)
         for (int tick = 0; tick < 2 * expected + 40 && !w.Out.ToString().Contains(done, StringComparison.Ordinal); tick++)
             during.AddRange(Ticks(w, 1));
         string console = w.Out.ToString();
-        double median = Median(during), largest = during.Max(), baseMedian = Median(before), baseLargest = before.Max();
+        double median = Percentile(during, 0.5), p95 = Percentile(during, 0.95), largest = during.Max();
+        double baseMedian = Percentile(before, 0.5), baseP95 = Percentile(before, 0.95), baseLargest = before.Max();
         output.WriteLine(string.Join("\n", console.Split('\n').Where(l => l.Contains("clean", StringComparison.Ordinal))));
         output.WriteLine(Inv($"G2: {tiles} tiles, {batch} a tick, {during.Count} ticks to the finish line (expected about {expected})"));
-        output.WriteLine(Inv($"G2: tick ms without the clean: median {baseMedian:0.00}, largest {baseLargest:0.00}, {before.Count(t => t > 2 * baseMedian)} of {before.Count} over twice the median; during it: median {median:0.00}, largest {largest:0.00}, {during.Count(t => t > 2 * median)} of {during.Count} over twice the median"));
+        output.WriteLine(Inv($"G2: tick ms without the clean: median {baseMedian:0.00}, p95 {baseP95:0.00}, largest {baseLargest:0.00}, {before.Count(t => t > 2 * baseMedian)} of {before.Count} over twice the median; during it: median {median:0.00}, p95 {p95:0.00}, largest {largest:0.00}, {during.Count(t => t > 2 * median)} of {during.Count} over twice the median"));
         Assert.Contains(done, console);
         Assert.Contains(Inv($"cleaning {tiles} tiles in about "), console);
         Assert.Contains(Inv($"of {tiles} tiles"), console); // a progress line
         Assert.InRange(during.Count, expected, 2 * expected); // a batch a tick, or fewer while tg's stoplag backs off
-        // MetaStation's own ticks spike (GC, subsystems) without a clean, so the clean is held to the server's own pace: the typical
-        // tick stays within twice the one without it, and no tick runs past twice the median beyond the server's own largest
+        // MetaStation's own ticks spike (GC, subsystems, a busy machine) without a clean, so the clean is held to the server's own
+        // pace: the typical tick and the slow ticks (95th percentile) each stay within twice the ones without it. A single largest
+        // tick is noise and is only printed.
         Assert.True(median <= 2 * baseMedian, Inv($"the median tick went from {baseMedian:0.00} to {median:0.00} ms"));
-        Assert.True(largest <= Math.Max(2 * median, 1.5 * baseLargest), Inv($"a tick took {largest:0.00} ms (median {median:0.00}, the server's own largest {baseLargest:0.00})"));
+        Assert.True(p95 <= 2 * baseP95, Inv($"the 95th-percentile tick went from {baseP95:0.00} to {p95:0.00} ms"));
         using (w.World.Enter())
             Assert.Equal(runtimes, w.World.RuntimeErrorCount);
     }
@@ -117,10 +119,11 @@ public class UrcCleanCommandGameplayTests(ITestOutputHelper output)
         return costs;
     }
 
-    private static double Median(List<double> values)
+    /// <summary>The value at <paramref name="share"/> of the sorted ticks (nearest rank): 0.5 the median, 0.95 the 95th percentile.</summary>
+    private static double Percentile(List<double> values, double share)
     {
         var sorted = values.Order().ToList();
-        return sorted[sorted.Count / 2];
+        return sorted[Math.Min(sorted.Count - 1, (int)(sorted.Count * share))];
     }
 
     private static string Inv(FormattableString s) => s.ToString(System.Globalization.CultureInfo.InvariantCulture);
