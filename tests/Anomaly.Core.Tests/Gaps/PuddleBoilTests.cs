@@ -480,9 +480,12 @@ public class PuddleBoilTests
     public void B6_healium_leaves_a_puddle_at_any_temperature_even_on_a_tile_at_space_cold()
     {
         var r = Room(2.7f);
+        // DV846: the boil rule alone, not near-vacuum boiling: air this cold reads under outside.vacuum_kpa, so the threshold is 0.
+        Assert.True(UrcTunables.Set(r.World, UrcTunables.OutsideVacuumKpa, 0));
         r.In(() =>
         {
             var p = Dm.@new<obj_effect_decal_cleanable_mixed_spill>(Floor());
+            _output.WriteLine($"B6: the tile's air at {UrcOutside.Pressure(Floor()):0.000} kPa");
             float before = Gas(typeof(datum_gas_healium));
             Waiting.NoSleep(Holder(p).add_reagent(typeof(datum_reagent_healium), 10, reagtemp: 2.7f));
             Assert.Equal(0, Amount(p, typeof(datum_reagent_healium)), 4);
