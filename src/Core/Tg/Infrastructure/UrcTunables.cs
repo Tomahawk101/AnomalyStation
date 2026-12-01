@@ -60,6 +60,9 @@ public static class UrcTunables
     public static readonly Entry BurnEnergyFuel = Add("burn.energy.fuel", 31.0f, 0, 100, "kJ/u", "welding fuel's energy per unit");
     public static readonly Entry BurnEnergyOil = Add("burn.energy.oil", 33.3f, 0, 100, "kJ/u", "oil's energy per unit");
     public static readonly Entry BurnEnergyPyrosium = Add("burn.energy.pyrosium", 19.1f, 0, 100, "kJ/u", "pyrosium's energy per unit (ethanol's, a placeholder)");
+    public static readonly Entry HalogenBreathUnitsPerKpa = Add("halogen.breath_units_per_kpa", 1, 0, 20, "u/kPa", "chlorine or fluorine taken in per breath for each kPa of it in the air");
+    public static readonly Entry HalogenSkinUnitsPerKpa = Add("halogen.skin_units_per_kpa", 0.25f, 0, 10, "u/kPa", "taken in through bare skin every 2 s for each kPa");
+    public static readonly Entry HalogenMinKpa = Add("halogen.min_kpa", 0.05f, 0, 10, "kPa", "partial pressure under which neither applies (tg's plasma threshold)");
 
     /// <summary>The entry named <paramref name="name"/>, or null.</summary>
     public static Entry Find(string name) => Entries.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));

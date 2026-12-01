@@ -197,6 +197,8 @@ public static class TguiFormat
         ("zauker", "/datum/gas/zauker", "Zauker", "darkgreen"), ("halon", "/datum/gas/halon", "Halon", "purple"),
         ("helium", "/datum/gas/helium", "He", "aliceblue"), ("antinoblium", "/datum/gas/antinoblium", "Anti-Noblium", "maroon"),
         ("nitrium", "/datum/gas/nitrium", "Nitrium", "brown"),
+        // DEVIATION(DV843): the port's chlorine and fluorine gases, in their gas datums' primary colours.
+        ("chlorine", "/datum/gas/chlorine", "Chlorine", "#FFFB89"), ("fluorine", "/datum/gas/fluorine", "Fluorine", "gray"),
     };
 
     // tg: tgui/packages/tgui/constants.ts:319
