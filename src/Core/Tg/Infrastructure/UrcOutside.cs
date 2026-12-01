@@ -37,13 +37,13 @@ public static class UrcOutside
     /// <summary>How <paramref name="tile"/> fades: a solid floor with no reagent weather over it, spaced in a station area, at or below the vacuum threshold elsewhere, or outdoors.</summary>
     public static Exposure Fades(turf tile)
     {
-        if (tile is not turf_open floor || isgroundlessturf(floor) || get_area(floor) is not area here || IsRainingOn(here))
+        // Cheapest checks first: an indoor pressurised floor, the common case, costs one pressure read and one area lookup.
+        if (tile is not turf_open floor || isgroundlessturf(floor))
             return Exposure.None;
-        if (IsSpacedStation(floor))
-            return Exposure.Spaced;
-        if (Pressure(floor) <= UrcTunables.OutsideVacuumKpa.Value)
-            return Exposure.Vacuum;
-        return Dm.truthy(here.outdoors) ? Exposure.Outdoors : Exposure.None;
+        bool vacuum = Pressure(floor) <= UrcTunables.OutsideVacuumKpa.Value;
+        if (get_area(floor) is not area here || !vacuum && !Dm.truthy(here.outdoors) || IsRainingOn(here))
+            return Exposure.None;
+        return !vacuum ? Exposure.Outdoors : here is area_station ? Exposure.Spaced : Exposure.Vacuum;
     }
 
     /// <summary>A station area's floor at or below <c>outside.vacuum_kpa</c>: what leaves it as gas goes into its air, which a breach carries off.</summary>
@@ -86,6 +86,9 @@ public static class UrcOutside
     public static async DmTask Fade(obj_effect_decal_cleanable decal, float seconds)
     {
         if (QDELETED(decal) || decal.loc is not turf_open floor)
+            return;
+        // Blood fades only at or below the vacuum threshold, so a splatter above it is done after one pressure read.
+        if (decal is obj_effect_decal_cleanable_blood && Pressure(floor) > UrcTunables.OutsideVacuumKpa.Value)
             return;
         var exposure = Fades(floor);
         if (exposure == Exposure.None)

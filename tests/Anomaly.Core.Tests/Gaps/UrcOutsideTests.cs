@@ -478,6 +478,74 @@ public class UrcOutsideTests(ITestOutputHelper output)
         r.AssertNoRuntimes();
     }
 
+    /// <summary>A backed 5 u splatter on (<paramref name="x"/>, <paramref name="y"/>); blood drying is off so only the fade can change it.</summary>
+    private static obj_effect_decal_cleanable_blood Splatter(AudioRoom r, int x = X, int y = Y)
+    {
+        Tune(r, "blood.dry_units_per_second", 0);
+        return r.In(() =>
+        {
+            var splatter = Dm.@new<obj_effect_decal_cleanable_blood>(Floor(x, y));
+            Waiting.NoSleep(splatter.adjust_bloodiness(5 / BLOOD_TO_UNITS_MULTIPLIER - splatter.bloodiness));
+            return splatter;
+        });
+    }
+
+    private static float Backed(obj_effect_decal_cleanable_blood splatter) => (splatter.bloodiness - splatter.dm_unbacked) * BLOOD_TO_UNITS_MULTIPLIER;
+
+    [Fact]
+    public void W2_one_walk_over_20000_outdoor_splatters_and_2000_indoor_puddles_changes_nothing()
+    {
+        const int Splatters = 20000, Puddles = 2000;
+        var r = Room(8490);
+        Outdoors(r);
+        // a reagent storm over another area, so the rain check has an active weather to look at
+        r.In(() =>
+        {
+            var storm = (datum_weather)Dm.@new(typeof(datum_weather_particle_rain_storm), Dm.list(1), Dm.list(Dm.kv(WEATHER_FORCED_REAGENT, typeof(datum_reagent_water))));
+            storm.impacted_areas = Dm.list(Dm.@new<area_station_maintenance_aft>());
+            storm.subsystem_tasks = Dm.list();
+            storm.stage = MAIN_STAGE;
+            Dm.append(ref SSweather.processing, storm);
+            Floor(X + 2, Y).change_area((area)Floor(X + 2, Y).loc, Dm.@new<area_station_science_lab>());
+        });
+        var splatter = Splatter(r);
+        var puddle = r.In(() =>
+        {
+            var p = Dm.@new<obj_effect_decal_cleanable_mixed_spill>(Floor(X + 2, Y));
+            Waiting.NoSleep(Holder(p).add_reagent(typeof(datum_reagent_consumable_orangejuice), 20));
+            return p;
+        });
+        var (blood, juice, kpa, ms) = r.In(() =>
+        {
+            float backed = Backed(splatter), held = Amount(puddle, typeof(datum_reagent_consumable_orangejuice));
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < Splatters; i++)
+                Waiting.NoSleep(UrcOutside.Fade(splatter, Tick));
+            for (int i = 0; i < Puddles; i++)
+                Waiting.NoSleep(UrcOutside.Fade(puddle, Tick));
+            double elapsed = clock.Elapsed.TotalMilliseconds;
+            Assert.Equal(backed, Backed(splatter));
+            Assert.Equal(held, Amount(puddle, typeof(datum_reagent_consumable_orangejuice)));
+            return (backed, held, Pressure(), elapsed);
+        });
+        output.WriteLine($"W2: {Splatters} fades of an outdoor splatter ({blood:0.000} u, {kpa:0.0} kPa) and {Puddles} of an indoor puddle ({juice:0.000} u): {ms:0.0} ms, nothing changed");
+        r.AssertNoRuntimes();
+    }
+
+    [Fact]
+    public void W3_a_splatter_on_a_vacuum_tile_still_fades_in_one_walk()
+    {
+        var r = Room(8491);
+        Seal(r);
+        var splatter = Splatter(r);
+        float before = r.In(() => Backed(splatter));
+        r.In(() => Waiting.NoSleep(UrcOutside.FadeAll(Tick)));
+        float after = r.In(() => Backed(splatter));
+        output.WriteLine($"W3: {before:0.0000} -> {after:0.0000} backed units after one 10 s walk (expected {5 * MathF.Pow(0.5f, Tick / 600):0.0000})");
+        Assert.Equal(5 * MathF.Pow(0.5f, Tick / 600), after, 0.001f);
+        r.AssertNoRuntimes();
+    }
+
     private static float Round(float units) => MathF.Round(units, 2);
 
     /// <summary>A fuel pool, an ant pile and a sugar pile of <paramref name="units"/> each and a real-blood splatter of <paramref name="blood"/> backed units on the tile.</summary>
