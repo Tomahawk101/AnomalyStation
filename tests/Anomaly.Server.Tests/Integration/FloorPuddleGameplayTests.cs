@@ -106,7 +106,7 @@ public class FloorPuddleGameplayTests
     }
 
     [Fact]
-    public void A_splashed_liquid_stays_as_one_finite_puddle_and_flour_becomes_only_its_own_decal()
+    public void A_splashed_liquid_stays_as_one_finite_puddle_and_flour_in_it_dissolves()
     {
         var b = Bench.Start(941);
         using var w = b.World;
@@ -118,10 +118,10 @@ public class FloorPuddleGameplayTests
         {
             Assert.Equal(0, Holder(first).total_volume);
             Assert.Equal(18, Units<datum_reagent_consumable_orangejuice>(puddle));
-            Assert.Equal(0, Units<datum_reagent_consumable_flour>(puddle)); // spent by its own tile effect
-            var patch = Assert.Single(Dm.each<obj_effect_decal_cleanable_food_flour>(b.Floor.contents));
-            _output.WriteLine($"flour patch: {Units<datum_reagent_consumable_flour>(patch)} u of the 5 u splashed");
-            Assert.Equal(5, Units<datum_reagent_consumable_flour>(patch), 4); // DV830: the patch holds exactly what was splashed
+            // DV839: with more liquid than powder the flour dissolves in the puddle; no patch forms
+            _output.WriteLine($"flour in the puddle: {Units<datum_reagent_consumable_flour>(puddle)} u of the 5 u splashed");
+            Assert.Equal(5, Units<datum_reagent_consumable_flour>(puddle), 4);
+            Assert.Empty(Dm.each<obj_effect_decal_cleanable_food_flour>(b.Floor.contents));
         }
         Assert.True(b.Player.Session.Replica.TryGet(puddle.dm_id, out _), "the puddle reached the client");
 
@@ -142,7 +142,7 @@ public class FloorPuddleGameplayTests
         b.Splash();
         var big = b.Beaker((typeof(datum_reagent_consumable_orangejuice), 50));
         b.Splash();
-        float poured = 130; // 18 + 12 + 50 + 50
+        float poured = 135; // 18 + 5 flour (DV839) + 12 + 50 + 50
         int floors;
         using (w.World.Enter())
         {
@@ -150,8 +150,8 @@ public class FloorPuddleGameplayTests
             Assert.Equal(0, Holder(big).total_volume);
             var next = FloorPuddle.On(locate(12, 10, 1));
             Assert.NotNull(next);
-            // the share keeps the mixture's proportions: lime is 12 of the 130
-            Assert.Equal(12f / 130f, Units<datum_reagent_consumable_limejuice>(next) / Holder(next).total_volume, 2);
+            // the share keeps the mixture's proportions: lime is 12 of the 135
+            Assert.Equal(12f / 135f, Units<datum_reagent_consumable_limejuice>(next) / Holder(next).total_volume, 2);
             Assert.Equal(poured, Pen.Total(), 1);
             floors = Pen.Floors();
         }

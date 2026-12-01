@@ -70,7 +70,9 @@ public class ReactingPuddleGameplayTests
         using var w = b.World;
         b.Beaker((typeof(datum_reagent_potassium), 20));
         b.Splash();
-        Assert.NotNull(b.Puddle());
+        // DV839: potassium, a solid, lands as a powder pile; the water splashed on it dissolves it into a puddle, where it reacts
+        using (w.World.Enter())
+            Assert.Equal(20, Dm.num(((datum_reagents)PowderPile.On(b.Floor).reagents).get_reagent_amount(typeof(datum_reagent_potassium))), 4);
         float health;
         using (w.World.Enter())
             health = Dm.num(b.Me.health);
