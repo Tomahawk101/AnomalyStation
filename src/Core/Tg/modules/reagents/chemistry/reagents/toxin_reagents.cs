@@ -411,7 +411,7 @@ public partial class datum_reagent_toxin_acid_industrial_waste : datum_reagent_t
         dropturf = pick(turfs) as turf;
 
         await expose_turf(dropturf, Dm.num(volume) / 2);
-        volume = Dm.round(Dm.num(volume) / 2, 0.01f);
+        // DEVIATION(DV830): the spewed half already left the holder (UrcSource.GiveUp), so tg's halving (volume = round(volume / 2)) is dropped
     }
 }
 

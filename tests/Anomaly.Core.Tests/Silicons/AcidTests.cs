@@ -119,10 +119,16 @@ public class AcidTests
         r.In(() => Waiting.NoSleep(((turf)locate(4, 4, 1)).ChangeTurf(typeof(turf_open_floor_iron), Dm.list(typeof(turf_open_floor_plating)))));
         turf floor = r.In(() => locate(4, 4, 1));
         Type before = r.In(() => floor.GetType());
-        var waste = r.In(() => Dm.@new<datum_reagent_toxin_acid_industrial_waste>());
-        r.In(() => Waiting.NoSleep(waste.expose_turf(floor, 20)));
+        r.In(() =>
+        {
+            // a spill from a holder: the goo takes what the beaker gives up (DV827's source rule)
+            var beaker = Dm.@new<obj_item_reagent_containers_cup_beaker>(floor);
+            Waiting.NoSleep(((datum_reagents)beaker.reagents).add_reagent(typeof(datum_reagent_toxin_acid_industrial_waste), 20));
+            Waiting.NoSleep(((datum_reagents)beaker.reagents).expose(floor, TOUCH));
+        });
         var goo = r.In(() => Dm.each<obj_effect_decal_cleanable_greenglow_waste>(floor.contents).Single());
         Assert.Equal(1, r.In(() => Dm.num(goo.active)));
+        Assert.Equal(20, r.In(() => Dm.num(((datum_reagents)goo.reagents).get_reagent_amount(typeof(datum_reagent_toxin_acid_industrial_waste)))), 0.01f);
         Assert.True(feed.Any("begins corroding"));
         r.Step(50 * Second);
         Assert.NotEqual(before, r.In(() => locate(4, 4, 1).GetType()));

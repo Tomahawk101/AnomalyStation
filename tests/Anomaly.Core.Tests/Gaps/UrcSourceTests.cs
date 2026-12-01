@@ -140,6 +140,8 @@ public class UrcSourceTests
             _output.WriteLine($"R2: pool {FuelIn(Pool()):0.###} u, mop {Holder(mop).total_volume:0.###} u ({Amount(mop, Water):0.###} water, {Amount(mop, Fuel):0.###} fuel)");
             Assert.Equal(5f / 15, FuelIn(Pool()), 0.01f);
             Assert.Equal(14, Holder(mop).total_volume, 0.01f);
+            Assert.Equal(10 - 10f / 15, Amount(mop, Water), 0.01f); // tg's stroke takes each reagent's share once
+            Assert.Equal(5 - 5f / 15, Amount(mop, Fuel), 0.01f);
         });
         r.AssertNoRuntimes();
     }
@@ -305,6 +307,43 @@ public class UrcSourceTests
     }
 
     // ---- rows on RF's own API ----
+
+    private static readonly Type Waste = typeof(datum_reagent_toxin_acid_industrial_waste);
+
+    /// <summary>Industrial waste in every goo in the room.</summary>
+    private static float Gooed() => All<obj_effect_decal_cleanable_greenglow_waste>().Sum(g => Amount(g, Waste));
+
+    [Fact]
+    public void R21_spewed_industrial_waste_is_half_in_a_goo_and_half_still_in_its_beaker()
+    {
+        var r = Room(8422);
+        r.In(() =>
+        {
+            var beaker = Beaker(Floor(), (Waste, 40));
+            Waiting.NoSleep(((datum_reagent_toxin_acid_industrial_waste)Holder(beaker).has_reagent(Waste)).spew_waste(2));
+            float left = Amount(beaker, Waste);
+            _output.WriteLine($"R21: beaker {left:0.###} u, goo {Gooed():0.###} u, total {left + Gooed():0.###} u");
+            Assert.Equal(20, left, 0.01f);
+            Assert.Equal(20, Gooed(), 0.01f);
+        });
+        r.AssertNoRuntimes();
+    }
+
+    [Fact]
+    public void R22_a_merge_past_critical_capacity_spews_and_keeps_every_unit()
+    {
+        var r = Room(8423);
+        r.In(() =>
+        {
+            var beaker = Beaker(Floor(), (Waste, 30));
+            Waiting.NoSleep(Holder(beaker).add_reagent(Waste, 20)); // on_merge spews before add_reagent adds the 20 u
+            float left = Amount(beaker, Waste);
+            _output.WriteLine($"R22: beaker {left:0.###} u, goo {Gooed():0.###} u, total {left + Gooed():0.###} u; beaker deleted {QDELETED(beaker)}");
+            Assert.True(Gooed() > 0, "it spewed");
+            Assert.Equal(50, left + Gooed(), 0.01f);
+        });
+        r.AssertNoRuntimes();
+    }
 
     [Fact]
     public void R12_a_reagent_with_no_holder_gives_nothing()

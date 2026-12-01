@@ -11,9 +11,9 @@ using static Anomaly.Core.Tg.GlobalProcs;
 namespace Anomaly.Server.Tests.Integration;
 
 /// <summary>
-/// DV816 through a real server in MetaStation's janitor closet. G1: a player primes a foam grenade of fluorosurfactant and water,
-/// drops it and walks to the closet's far side; the foam carries the water tg's reaction left, scaled, and what it did not dose
-/// into the player lands as puddles when it fades. G2: tg's cleaner grenade, the player standing in the foam; tg's foam reaction
+/// DV816 through a real server in MetaStation's janitor closet. G1: a player primes a small foam grenade (1 u fluorosurfactant,
+/// 40 u water), drops it at the closet's east edge and walks to its west edge; the foam carries the water tg's reaction left,
+/// scaled, and what it did not dose into the player lands as puddles when it fades. G2: tg's cleaner grenade, the player standing in the foam; tg's foam reaction
 /// uses up the water, the player's doses come out of the space cleaner, and the little left lands as puddles, under tg's wash
 /// threshold (DV828).
 /// </summary>
@@ -87,15 +87,15 @@ public class FoamResidueGameplayTests(ITestOutputHelper output)
         using (w.World.Enter())
         {
             me = (mob_living_carbon_human)w.MobOf(p);
-            Waiting.NoSleep(me.forceMove(locate(149, 107, 1)));
+            Waiting.NoSleep(me.forceMove(locate(150, 107, 1)));
             Waiting.NoSleep(me.drop_all_held_items());
-            // built as tg's cleaner grenade builds its own (chem_grenade.dm:504), with 10 u fluorosurfactant and 50 u water
+            // built as tg's cleaner grenade builds its own (chem_grenade.dm:504), with 1 u fluorosurfactant and 40 u water: a foam of a few tiles
             var grenade = Dm.@new<obj_item_grenade_chem_grenade_cleaner>(me.loc);
             var (one, two) = ((datum_reagents)((atom)grenade.beakers[1]).reagents, (datum_reagents)((atom)grenade.beakers[2]).reagents);
             Waiting.NoSleep(one.clear_reagents());
             Waiting.NoSleep(two.clear_reagents());
-            Waiting.NoSleep(one.add_reagent(typeof(datum_reagent_fluorosurfactant), 10));
-            Waiting.NoSleep(two.add_reagent(Water, 50));
+            Waiting.NoSleep(one.add_reagent(typeof(datum_reagent_fluorosurfactant), 1));
+            Waiting.NoSleep(two.add_reagent(Water, 40));
             Waiting.NoSleep(me.put_in_active_hand(grenade));
             before = ClosetWater();
             runtimes = w.World.RuntimeErrorCount;

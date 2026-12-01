@@ -55,26 +55,29 @@ public static class UrcSource
         first.group.dm_budget = Dm.each_cast<datum_reagent>(((datum_reagents)first.reagents).reagent_list).ToDictionary(r => r.type, r => Dm.num(r.volume));
 
     /// <summary>
-    /// A mop stroke of <paramref name="units"/> on <paramref name="tile"/>: each reagent of <paramref name="mop"/> with a floor home
-    /// gives its proportional share of the stroke to that home (fuel to the pool, a solid to its decal, real blood to the
-    /// splatter). Returns the units that left the mop.
+    /// A mop stroke of <paramref name="units"/> on <paramref name="tile"/>, removed from <paramref name="mop"/> as tg's remove_all
+    /// removes it: each reagent's proportional share. A reagent with a floor home gives its share to that home (fuel to the pool,
+    /// a solid to its decal, real blood to the splatter); what of a share no home takes goes as in tg.
     /// </summary>
-    public static async DmTask<float> Stroke(datum_reagents mop, turf tile, float units)
+    public static async DmTask Stroke(datum_reagents mop, turf tile, float units)
     {
         float before = mop.total_volume;
-        if (before <= 0 || isspaceturf(tile))
-            return 0;
+        if (before <= 0)
+            return;
         units = min(units, before);
+        bool homes = !isspaceturf(tile);
         foreach (var reagent in Dm.each_cast<datum_reagent>(mop.reagent_list).ToArray())
         {
-            float share = Dm.num(reagent.volume) * units / before;
-            if (reagent is datum_reagent_fuel)
+            float share = Dm.num(reagent.volume) * units / before, had = Dm.num(mop.get_reagent_amount(reagent.type));
+            if (homes && reagent is datum_reagent_fuel)
                 await UrcFuelPool.Receive(tile, reagent, share);
-            else if (UrcSolids.DecalFor(reagent) != null)
+            else if (homes && UrcSolids.DecalFor(reagent) != null)
                 await UrcSolids.Receive(tile, reagent, share);
-            else if (reagent is datum_reagent_blood blood)
+            else if (homes && reagent is datum_reagent_blood blood)
                 await UrcSplatter.Receive(tile, blood, share);
+            float rest = share - (had - Dm.num(mop.get_reagent_amount(reagent.type)));
+            if (rest > 0)
+                await mop.remove_reagent(reagent.type, rest);
         }
-        return before - mop.total_volume;
     }
 }
