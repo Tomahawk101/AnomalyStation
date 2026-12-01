@@ -14,8 +14,8 @@ namespace Anomaly.Core.Tests.Gaps;
 /// <summary>
 /// DV-5a in a toy room: what a vomit purges from the stomach (tg's purge_ratio share, moved into the vomit decal) joins the
 /// tile's floor puddle as liquid that reached the floor without tg's exposure, so nothing is removed as spent; gas reagents
-/// still leave as gas and hot water still boils. Off a solid floor the share stays in the decal, as in tg. tg's clearing of
-/// the rest of the stomach after the purge is unchanged.
+/// still leave as gas and hot water still boils. Off a solid floor the share stays in the decal, as in tg. DV814: what tg's
+/// clearing of the rest of the stomach removes after the purge lands the same way, so the stomach's juice is conserved.
 /// </summary>
 public class PuddleVomitTests
 {
@@ -61,7 +61,7 @@ public class PuddleVomitTests
         return total;
     }
 
-    /// <summary>What tg's stomach clear (turf.dm:712-719) removes of <paramref name="reagent"/> holding <paramref name="left"/> after the purge.</summary>
+    /// <summary>What tg's stomach clear (turf.dm:712-719) moves out of the stomach (DV814) of <paramref name="reagent"/> holding <paramref name="left"/> after the purge.</summary>
     private static float Cleared(mob_living_carbon who, Type reagent, float left)
     {
         float food = Dm.num(Belly(who).food_reagents[reagent]);
@@ -106,10 +106,10 @@ public class PuddleVomitTests
             Swallow(bob, Juice, 50);
             Vomit(bob);
             float cleared = Cleared(bob, Juice, 45);
-            _output.WriteLine($"V1: stomach {InStomach(bob, Juice)}, puddle {PuddleAt(Tile(X), Juice)}, decal {DecalAt(Tile(X), Juice)}; tg's clear removed {cleared}");
-            Assert.Equal(5, PuddleAt(Tile(X), Juice), 0.01f);
+            _output.WriteLine($"V1: stomach {InStomach(bob, Juice)}, puddle {PuddleAt(Tile(X), Juice)}, decal {DecalAt(Tile(X), Juice)}; tg's clear moved {cleared}");
+            Assert.Equal(5 + cleared, PuddleAt(Tile(X), Juice), 0.01f);
             Assert.Equal(0, DecalAt(Tile(X), Juice), 0.01f);
-            Assert.Equal(50 - cleared, InStomach(bob, Juice) + OnFloors(Juice), 0.01f);
+            Assert.Equal(50, InStomach(bob, Juice) + OnFloors(Juice), 0.01f);
         });
         r.AssertNoRuntimes();
     }
@@ -121,14 +121,14 @@ public class PuddleVomitTests
         r.In(() =>
         {
             Swallow(bob, Juice, 50);
-            float first = 0.1f * 50, second = 0.1f * (50 - first - Cleared(bob, Juice, 50 - first));
+            float first = 0.1f * 50, cleared1 = Cleared(bob, Juice, 50 - first);
+            float second = 0.1f * (50 - first - cleared1), cleared2 = Cleared(bob, Juice, 50 - first - cleared1 - second);
             Vomit(bob, distance: 1);
-            float cleared = 50 - first - second - InStomach(bob, Juice);
-            _output.WriteLine($"V2: puddles {PuddleAt(Tile(X), Juice)} and {PuddleAt(Tile(X + 1), Juice)} (expected {first}, {second}); stomach {InStomach(bob, Juice)}; tg's clears removed {cleared}");
-            Assert.Equal(first, PuddleAt(Tile(X), Juice), 0.01f);
-            Assert.Equal(second, PuddleAt(Tile(X + 1), Juice), 0.01f);
+            _output.WriteLine($"V2: puddles {PuddleAt(Tile(X), Juice)} and {PuddleAt(Tile(X + 1), Juice)} (expected {first} + {cleared1}, {second} + {cleared2}); stomach {InStomach(bob, Juice)}");
+            Assert.Equal(first + cleared1, PuddleAt(Tile(X), Juice), 0.01f);
+            Assert.Equal(second + cleared2, PuddleAt(Tile(X + 1), Juice), 0.01f);
             Assert.Equal(0, DecalAt(Tile(X), Juice) + DecalAt(Tile(X + 1), Juice), 0.01f);
-            Assert.Equal(Cleared(bob, Juice, 50 - first) + Cleared(bob, Juice, 50 - first - Cleared(bob, Juice, 50 - first) - second), cleared, 0.01f);
+            Assert.Equal(50, InStomach(bob, Juice) + OnFloors(Juice), 0.01f);
         });
         r.AssertNoRuntimes();
     }
@@ -145,8 +145,8 @@ public class PuddleVomitTests
             Vomit(bob);
             _output.WriteLine($"V3: nitrogen gas {before} -> {Gas(typeof(datum_gas_nitrogen))} mol; puddle juice {PuddleAt(Tile(X), Juice)}");
             Assert.Equal(0, OnFloors(typeof(datum_reagent_nitrogen)), 0.001f);
-            Assert.Equal(before + 1f / FloorPuddle.UnitsPerMole, Gas(typeof(datum_gas_nitrogen)), 0.001f);
-            Assert.Equal(2, PuddleAt(Tile(X), Juice), 0.01f);
+            Assert.Equal(before + 10f / FloorPuddle.UnitsPerMole, Gas(typeof(datum_gas_nitrogen)), 0.001f); // 1 u purged, 9 u cleared (DV814)
+            Assert.Equal(2 + 10, PuddleAt(Tile(X), Juice), 0.01f);
         });
         r.AssertNoRuntimes();
     }
@@ -162,7 +162,7 @@ public class PuddleVomitTests
             Vomit(bob);
             _output.WriteLine($"V4: vapor {before} -> {Gas(typeof(datum_gas_water_vapor))} mol");
             Assert.Equal(0, OnFloors(typeof(datum_reagent_water)), 0.001f);
-            Assert.Equal(before + 3f / FloorPuddle.UnitsPerMole, Gas(typeof(datum_gas_water_vapor)), 0.001f);
+            Assert.Equal(before + (3f + 10) / FloorPuddle.UnitsPerMole, Gas(typeof(datum_gas_water_vapor)), 0.001f); // purged and cleared (DV814)
         });
         r.AssertNoRuntimes();
     }
@@ -181,7 +181,7 @@ public class PuddleVomitTests
             _output.WriteLine($"V5: decal {(decal == null ? "none" : Amount(decal, Juice) + " u")}; stomach {InStomach(bob, Juice)}");
             Assert.Null(FloorPuddle.On(Tile(X)));
             if (decal != null)
-                Assert.Equal(5, Amount(decal, Juice), 0.01f);
+                Assert.Equal(5 + 10, Amount(decal, Juice), 0.01f);
         });
         r.AssertNoRuntimes();
     }
@@ -196,10 +196,9 @@ public class PuddleVomitTests
             Waiting.NoSleep(Holder(p).add_reagent(Juice, 99));
             Swallow(bob, Juice, 50);
             Vomit(bob);
-            float cleared = Cleared(bob, Juice, 45);
-            _output.WriteLine($"V6: own tile {PuddleAt(Tile(X), Juice)}, all floors {OnFloors(Juice)}, stomach {InStomach(bob, Juice)}; tg's clear removed {cleared}");
+            _output.WriteLine($"V6: own tile {PuddleAt(Tile(X), Juice)}, all floors {OnFloors(Juice)}, stomach {InStomach(bob, Juice)}");
             Assert.True(OnFloors(Juice) - PuddleAt(Tile(X), Juice) > 3.9f, "the excess spread to the neighbouring tiles");
-            Assert.Equal(99 + 50 - cleared, OnFloors(Juice) + InStomach(bob, Juice), 0.01f);
+            Assert.Equal(99 + 50, OnFloors(Juice) + InStomach(bob, Juice), 0.01f);
         });
         r.AssertNoRuntimes();
     }
@@ -227,7 +226,7 @@ public class PuddleVomitTests
             Swallow(bob, typeof(datum_reagent_consumable_flour), 10);
             Vomit(bob);
             _output.WriteLine($"V8: puddle flour {PuddleAt(Tile(X), typeof(datum_reagent_consumable_flour))}");
-            Assert.Equal(1, PuddleAt(Tile(X), typeof(datum_reagent_consumable_flour)), 0.01f);
+            Assert.Equal(10, PuddleAt(Tile(X), typeof(datum_reagent_consumable_flour)), 0.01f); // 1 u purged, 9 u cleared (DV814)
         });
         r.AssertNoRuntimes();
     }

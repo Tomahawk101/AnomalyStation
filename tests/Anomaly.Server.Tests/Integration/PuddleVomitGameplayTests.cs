@@ -31,7 +31,7 @@ public class datum_test_urc_vomit_probe : datum
 }
 
 /// <summary>
-/// DV813 through a real server in MetaStation's janitor closet: a player drinks orange juice and then tg's organic slurry,
+/// DV813 and DV814 through a real server in MetaStation's janitor closet: a player drinks orange juice and then tg's organic slurry,
 /// throws up, and what each vomit purges from the stomach lands in the floor puddles under and in front of them.
 /// </summary>
 public class PuddleVomitGameplayTests(ITestOutputHelper output)
@@ -54,8 +54,8 @@ public class PuddleVomitGameplayTests(ITestOutputHelper output)
         return total;
     }
 
-    /// <summary>tg's purge of one vomit tile (10 %), then its stomach clear of up to 10 u of a reagent that is not the stomach's food.</summary>
-    private static (float Purged, float Left) Tile(float stomach) => (0.1f * stomach, 0.9f * stomach - Math.Min(0.9f * stomach, 10));
+    /// <summary>What is left in the stomach after one vomit tile: tg's purge (10 %), then its stomach clear of up to 10 u of a reagent that is not the stomach's food.</summary>
+    private static float AfterTile(float stomach) => 0.9f * stomach - Math.Min(0.9f * stomach, 10);
 
     private static float Left(RealHeadlessWorld w, atom glass, Type reagent)
     {
@@ -114,8 +114,8 @@ public class PuddleVomitGameplayTests(ITestOutputHelper output)
                 for (; checkedVomits < probe.Vomits.Count; checkedVomits++)
                 {
                     var (stomach, floorBefore, twoTiles) = probe.Vomits[checkedVomits];
-                    var (first, left) = Tile(stomach);
-                    float purged = first + (twoTiles ? Tile(left).Purged : 0);
+                    // DV814: the purge and the clear both land, so everything that left the stomach is on the floor
+                    float purged = stomach - (twoTiles ? AfterTile(AfterTile(stomach)) : AfterTile(stomach));
                     float landed = FloorJuice() - floorBefore;
                     output.WriteLine($"vomit {checkedVomits + 1}: stomach juice {stomach:0.###} u before, {(twoTiles ? "two tiles" : "one tile")}; purged {purged:0.###} u, landed {landed:0.###} u");
                     Assert.Equal(purged, landed, 0.05f);
